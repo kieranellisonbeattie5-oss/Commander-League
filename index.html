@@ -1,0 +1,273 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commander League</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10121b;color:#f4efff;font-family:Arial,sans-serif}
+header{padding:22px;background:#1d1a2b;border-bottom:1px solid #40334f}
+h1{margin:0;color:#d2b5ff;font-size:25px}
+small{color:#aaa1ba}
+main{max-width:850px;margin:auto;padding:18px}
+.card{background:#201f2e;border:1px solid #393348;border-radius:14px;padding:17px;margin:14px 0}
+h2{font-size:19px;color:#d2b5ff}
+input,select,button{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #514666;background:#171622;color:white;font-size:15px}
+button{background:#7654a8;border:0;font-weight:bold;cursor:pointer}
+button.secondary{background:#373044}
+button:disabled{opacity:.5}
+nav{display:flex;gap:7px;flex-wrap:wrap}
+nav button{width:auto;flex:1;min-width:90px}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.stat div{background:#30283f;padding:13px;border-radius:10px;text-align:center}
+.stat strong{display:block;font-size:24px;color:#d2b5ff}
+.player{border-bottom:1px solid #393348;padding:10px 0}
+.muted{color:#aaa1ba;font-size:13px}
+.hidden{display:none}
+label{font-size:13px;color:#c9b8e2}
+</style>
+</head>
+<body>
+<header>
+<h1>⚔ COMMANDER LEAGUE</h1>
+<small>Your group's Magic: The Gathering league</small>
+</header>
+<main>
+<section id="login" class="card">
+<h2>Welcome back</h2>
+<p class="muted">Sign in with your organiser account.</p>
+<input id="email" type="email" placeholder="Email address">
+<input id="password" type="password" placeholder="Password">
+<button onclick="signIn()">Sign in</button>
+<p id="loginMessage" class="muted"></p>
+</section>
+
+<section id="app" class="hidden">
+<div class="card">
+<div class="stat">
+<div><strong id="playerCount">0</strong><small>Players</small></div>
+<div><strong id="gameCount">0</strong><small>Games</small></div>
+<div><strong id="winCount">0</strong><small>Wins</small></div>
+</div>
+<p id="welcome" class="muted"></p>
+</div>
+
+<nav>
+<button onclick="show('overview')">Overview</button>
+<button onclick="show('record')">Record game</button>
+<button onclick="show('leaderboard')">Leaderboard</button>
+<button onclick="show('history')">History</button>
+</nav>
+
+<section id="overview" class="card">
+<h2>Welcome to the battlefield</h2>
+<p>Record your games, track your commanders and see who's leading the league.</p>
+<button onclick="show('record')">＋ Record a game</button>
+</section>
+
+<section id="record" class="card hidden">
+<h2>Record a game</h2>
+<label>Session name (optional)</label>
+<input id="session" placeholder="e.g. Friday Commander Night">
+<div id="participants"></div>
+<button class="secondary" onclick="addParticipant()">＋ Add player</button>
+<label>Game winner</label>
+<select id="winner"><option value="">Choose winner</option></select>
+<button id="saveButton" onclick="saveGame()">Save game</button>
+<p id="gameMessage" class="muted"></p>
+</section>
+
+<section id="leaderboard" class="card hidden">
+<h2>🏆 Player leaderboard</h2>
+<div id="leaderRows">Loading...</div>
+</section>
+
+<section id="history" class="card hidden">
+<h2>Game history</h2>
+<div id="historyRows">Loading...</div>
+</section>
+</section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://supabase.com/dashboard/project/dkiytitncfnhddnmhyzp/settings/api-keys";
+const SUPABASE_KEY = "sb_publishable_Qqu2-2nmt6KbTxwQ2hjr0Q__UkBoEqO";
+
+const db = supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let players = [];
+let seasonId = null;
+
+function message(id,text){document.getElementById(id).textContent=text;}
+
+async function signIn(){
+ const email=document.getElementById('email').value.trim();
+ const password=document.getElementById('password').value;
+ const {error}=await db.auth.signInWithPassword({email,password});
+ if(error){message('loginMessage',error.message);return;}
+ await start();
+}
+
+async function start(){
+ const {data:{user}}=await db.auth.getUser();
+ if(!user)return;
+ const {data:profile}=await db.from('profiles').select('display_name,role').eq('user_id',user.id).single();
+ if(!profile || profile.role!=='organiser'){
+  message('loginMessage','Your account does not have organiser access.');
+  await db.auth.signOut();
+  return;
+ }
+ document.getElementById('login').classList.add('hidden');
+ document.getElementById('app').classList.remove('hidden');
+ document.getElementById('welcome').textContent='Signed in as '+(profile.display_name||user.email)+' · Organiser';
+ await loadData();
+}
+
+async function loadData(){
+ const p=await db.from('players').select('id,display_name').eq('is_active',true).order('display_name');
+ if(p.error){alert(p.error.message);return;}
+ players=p.data||[];
+ const s=await db.from('seasons').select('id').eq('is_active',true).limit(1).maybeSingle();
+ seasonId=s.data?.id||null;
+ document.getElementById('playerCount').textContent=players.length;
+ await loadStats();
+ await loadHistory();
+}
+
+function show(id){
+ document.querySelectorAll('#app section.card').forEach(x=>x.classList.add('hidden'));
+ document.getElementById(id).classList.remove('hidden');
+ if(id==='leaderboard')loadStats();
+ if(id==='history')loadHistory();
+}
+
+function addParticipant(){
+ const wrap=document.getElementById('participants');
+ const div=document.createElement('div');
+ div.className='player';
+ const select=document.createElement('select');
+ select.className='playerSelect';
+ select.innerHTML='<option value="">Choose player</option>'+players.map(p=>`<option value="${p.id}">${escapeHtml(p.display_name)}</option>`).join('');
+ const commander=document.createElement('input');
+ commander.className='commanderInput';
+ commander.placeholder='Commander played';
+ div.append(select,commander);
+ wrap.appendChild(div);
+ updateWinnerOptions();
+ select.addEventListener('change',updateWinnerOptions);
+}
+
+function updateWinnerOptions(){
+ const selected=[...document.querySelectorAll('.playerSelect')].filter(x=>x.value);
+ const winner=document.getElementById('winner');
+ const old=winner.value;
+ winner.innerHTML='<option value="">Choose winner</option>'+selected.map(x=>{
+  const p=players.find(p=>p.id===x.value);
+  return `<option value="${x.value}">${escapeHtml(p?.display_name||'Player')}</option>`;
+ }).join('');
+ if(selected.some(x=>x.value===old))winner.value=old;
+}
+
+async function saveGame(){
+ const rows=[...document.querySelectorAll('#participants .player')];
+ const entries=rows.map(r=>({
+  player_id:r.querySelector('.playerSelect').value,
+  commander:r.querySelector('.commanderInput').value.trim()
+ }));
+ if(entries.length<2 || entries.some(x=>!x.player_id||!x.commander)){
+  message('gameMessage','Add at least two players and a commander for each.');
+  return;
+ }
+ if(new Set(entries.map(x=>x.player_id)).size!==entries.length){
+  message('gameMessage','Each player can only appear once in a game.');
+  return;
+ }
+ const winner=document.getElementById('winner').value;
+ if(!winner){message('gameMessage','Choose the winner.');return;}
+ if(!seasonId){message('gameMessage','No active season found. Create Season 1 first.');return;}
+ const button=document.getElementById('saveButton');
+ button.disabled=true;
+ message('gameMessage','Saving game...');
+ try{
+  const {data:game,error:gameError}=await db.from('games').insert({
+   season_id:seasonId,
+   session_name:document.getElementById('session').value.trim()||null,
+   status:'draft'
+  }).select('id').single();
+  if(gameError)throw gameError;
+
+  for(const entry of entries){
+   const {error}=await db.from('commanders').upsert(
+    {name:entry.commander},{onConflict:'name',ignoreDuplicates:true}
+   );
+   if(error)throw error;
+  }
+  const commanderNames=[...new Set(entries.map(x=>x.commander))];
+  const {data:commanders,error:commanderError}=await db.from('commanders').select('id,name').in('name',commanderNames);
+  if(commanderError)throw commanderError;
+
+  const participants=entries.map(x=>({
+   game_id:game.id,
+   player_id:x.player_id,
+   commander_id:commanders.find(c=>c.name===x.commander).id
+  }));
+  const {error:participantError}=await db.from('game_players').insert(participants);
+  if(participantError)throw participantError;
+
+  const {error:finishError}=await db.from('games').update({
+   winner_player_id:winner,status:'completed'
+  }).eq('id',game.id);
+  if(finishError)throw finishError;
+
+  message('gameMessage','Game saved successfully!');
+  document.getElementById('participants').innerHTML='';
+  document.getElementById('session').value='';
+  document.getElementById('winner').innerHTML='<option value="">Choose winner</option>';
+  await loadData();
+ }catch(e){
+  message('gameMessage','Could not save: '+e.message);
+ }finally{button.disabled=false;}
+}
+
+async function loadStats(){
+ const {data:games,error}=await db.from('games').select('id,winner_player_id').eq('status','completed');
+ if(error){message('leaderRows',error.message);return;}
+ const {data:rows,error:participantError}=await db.from('game_players').select('player_id,game_id');
+ if(participantError){message('leaderRows',participantError.message);return;}
+ const results=players.map(p=>{
+  const played=rows.filter(r=>r.player_id===p.id);
+  const wins=(games||[]).filter(g=>g.winner_player_id===p.id).length;
+  return {...p,played:played.length,wins,rate:played.length?100*wins/played.length:0};
+ }).sort((a,b)=>b.wins-a.wins||b.rate-a.rate);
+ document.getElementById('gameCount').textContent=games?.length||0;
+ document.getElementById('winCount').textContent=games?.length||0;
+ document.getElementById('leaderRows').innerHTML=results.map((p,i)=>
+  `<div class="player"><strong>${i+1}. ${escapeHtml(p.display_name)}</strong><br><small>${p.wins} wins · ${p.played} games · ${p.rate.toFixed(1)}% win rate</small></div>`
+ ).join('');
+}
+
+async function loadHistory(){
+ const {data:games,error}=await db.from('games').select('id,played_at,session_name,winner_player_id').eq('status','completed').order('played_at',{ascending:false}).limit(50);
+ if(error){message('historyRows',error.message);return;}
+ document.getElementById('historyRows').innerHTML=(games||[]).map(g=>{
+  const winner=players.find(p=>p.id===g.winner_player_id);
+  return `<div class="player"><strong>${escapeHtml(winner?.display_name||'Unknown winner')}</strong><br><small>${escapeHtml(g.session_name||'Commander game')} · ${new Date(g.played_at).toLocaleDateString()}</small></div>`;
+ }).join('')||'No games recorded yet.';
+}
+
+function escapeHtml(value){
+ return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+db.auth.onAuthStateChange((event,session)=>{
+ if(event==='SIGNED_IN' && session)start();
+});
+
+db.auth.getSession().then(({data})=>{
+ if(data.session)start();
+});
+</script>
+</body>
+</html>
