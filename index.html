@@ -116,13 +116,14 @@ th{color:var(--accent)}
  </section>
  <section id="history" class="card hidden"><h2>Game history</h2><label>Season</label><select id="historySeason" onchange="renderHistory()"></select><div id="historyRows">Loading...</div></section>
  <section id="votes" class="card hidden">
-  <h2>🗳 Game voting</h2><p class="muted">Rate each opponent from 0–10 and choose Fool of the Pod. Your individual votes are anonymous; only combined results are shown.</p>
+  <h2>🗳 Anonymous Salt Voting &amp; Fool of the Pod</h2><p class="muted">Rate each opponent's Salt Level from 0 (not salty at all) to 10 (extremely salty), then choose your Fool of the Pod. Your individual votes are anonymous; only combined results are shown.</p>
   <div id="myVoteForms">Loading voting games...</div>
   <h3>Salt leaderboard</h3><label>Voting statistics season</label><select id="voteSeason" onchange="loadVoteLeaderboards()"><option value="all">All seasons</option></select><div id="saltLeaderboard">Loading...</div>
   <h3>Fool of the Pod awards</h3><div id="foolLeaderboard">Loading...</div>
  </section>
  <section id="manage" class="card hidden">
   <h2>Manage player accounts</h2><p class="muted">Approve registrations and link each account to its existing player record. Email addresses are visible to organisers only.</p>
+  <div class="card"><h3>Add a brand-new player</h3><p class="muted">Use this when someone is new to the league and does not have an existing player record. This creates an additional player slot without changing your existing players or their history.</p><label>New player's display name</label><input id="newPlayerName" placeholder="Enter player name" maxlength="80"><button onclick="createPlayerRecord()">＋ Add new player</button><p id="newPlayerMessage" class="muted" aria-live="polite"></p></div>
   <div id="registrationRows">Loading registrations...</div>
   <h3>Player records</h3><div id="managePlayerRows"></div>
  </section>
@@ -310,7 +311,7 @@ async function loadVoting(){
   const title=escapeHtml(g.session_name||'Commander game')+' · '+(g.played_at?new Date(g.played_at).toLocaleDateString():'');
   if(error){forms.push(`<div class="notice"><strong>${title}</strong><p class="muted">Could not check voting status: ${escapeHtml(error.message)}</p></div>`);continue}
   if(submitted){forms.push(`<div class="notice"><strong>${title}</strong><br><span class="badge">Votes submitted</span></div>`);continue}
-  forms.push(`<div class="card"><strong>${title}</strong><p class="muted">Rate each opponent from 0 to 10.</p>${opponents.map(r=>`<div class="vote-row"><label>${escapeHtml(playerName(r.player_id))}</label><select class="salt-rating" data-player="${r.player_id}">${Array.from({length:11},(_,i)=>`<option value="${i}" ${i===5?'selected':''}>${i}</option>`).join('')}</select></div>`).join('')}<label>Fool of the Pod</label><select class="fool-target">${opponents.map(r=>`<option value="${r.player_id}">${escapeHtml(playerName(r.player_id))}</option>`).join('')}</select><button onclick="submitVotes('${g.id}',this)">Submit anonymous votes</button><p class="muted vote-message"></p></div>`);
+  forms.push(`<div class="card"><strong>${title}</strong><p class="muted"><strong>Rate each opponent's Salt Level</strong><br>How salty was each opponent during this game? Choose a rating from 0 (not salty at all) to 10 (extremely salty). Your ratings are anonymous.</p>${opponents.map(r=>`<div class="vote-row"><label>${escapeHtml(playerName(r.player_id))}</label><select class="salt-rating" data-player="${r.player_id}">${Array.from({length:11},(_,i)=>`<option value="${i}" ${i===5?'selected':''}>${i}</option>`).join('')}</select></div>`).join('')}<label>Fool of the Pod vote</label><select class="fool-target">${opponents.map(r=>`<option value="${r.player_id}">${escapeHtml(playerName(r.player_id))}</option>`).join('')}</select><button onclick="submitVotes('${g.id}',this)">Submit anonymous votes</button><p class="muted vote-message"></p></div>`);
  }
  document.getElementById('myVoteForms').innerHTML=forms.join('')||'<p>No eligible games to vote on.</p>';
  await loadVoteLeaderboards();
@@ -355,6 +356,21 @@ async function loadManagePlayers(){
  }).join('')||'<p class="muted">No player registrations found.</p>';
  document.getElementById('managePlayerRows').innerHTML=allPlayers.map(p=>`<div class="player"><strong>${escapeHtml(p.display_name)}</strong> ${p.is_active===false?'<span class="badge">Inactive</span>':''}<br><small>${p.linked_user_id?'Account linked':'No account linked'}</small><div class="inline-actions"><button class="secondary" onclick="renamePlayer('${p.id}')">Edit name</button><button class="secondary" onclick="togglePlayer('${p.id}',${p.is_active!==false})">${p.is_active===false?'Reactivate':'Deactivate'}</button></div></div>`).join('');
 }
+async function createPlayerRecord(){
+ if(!isOrganiser){alert('Only an organiser can add player records.');return}
+ const input=document.getElementById('newPlayerName');
+ const name=input.value.trim();
+ if(!name){message('newPlayerMessage','Please enter a player name.');input.focus();return}
+ const button=input.parentElement.querySelector('button');
+ button.disabled=true;message('newPlayerMessage','Adding player...');
+ const {data,error}=await db.from('players').insert({display_name:name,is_active:true,linked_user_id:null}).select('*').single();
+ button.disabled=false;
+ if(error){message('newPlayerMessage','Could not add player: '+error.message);return}
+ input.value='';
+ message('newPlayerMessage',name+' has been added. You can now select this player record in the registration above and approve/link their account.');
+ await loadData();
+}
+
 async function approveAndLink(userId){
  const playerId=document.getElementById('link-'+userId)?.value;if(!playerId){alert('Choose an existing player record first.');return}
  const player=allPlayers.find(p=>p.id===playerId);if(!player)return;
