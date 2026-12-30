@@ -405,7 +405,27 @@ function openCommanderMatchups(id){
 }
 function renderHistory(){
  const list=filteredGames(getSelectedSeason('historySeason')),rows=gameParticipants(list);
- document.getElementById('historyRows').innerHTML=list.map(g=>{const ps=rows.filter(r=>r.game_id===g.id);return`<div class="player"><strong>🏆 ${escapeHtml(playerName(g.winner_player_id))}</strong><br><small>${escapeHtml(g.session_name||'Commander game')} · ${g.played_at?new Date(g.played_at).toLocaleDateString():'Date unavailable'}</small><br><small>${ps.map(r=>`${escapeHtml(playerName(r.player_id))} (${escapeHtml(commanderName(r.commander_id))})`).join(' · ')}</small>${voteResultsByGame[g.id]?.submissions?`<br><small class="muted">Anonymous votes submitted: ${voteResultsByGame[g.id].submissions}</small>`:''}${isOrganiser?`<br><button class="secondary history-edit" onclick="openEditGame('${g.id}')">✏️ Edit game</button>`:''}</div>`}).join('')||'<p>No games recorded yet.</p>';
+ document.getElementById('historyRows').innerHTML=list.map(g=>{const ps=rows.filter(r=>r.game_id===g.id);return`<div class="player"><strong>🏆 ${escapeHtml(playerName(g.winner_player_id))}</strong><br><small>${escapeHtml(g.session_name||'Commander game')} · ${g.played_at?new Date(g.played_at).toLocaleDateString():'Date unavailable'}</small><br><small>${ps.map(r=>`${escapeHtml(playerName(r.player_id))} (${escapeHtml(commanderName(r.commander_id))})`).join(' · ')}</small>${voteResultsByGame[g.id]?.submissions?`<br><small class="muted">Anonymous votes submitted: ${voteResultsByGame[g.id].submissions}</small>`:''}${isOrganiser?`<br><div class="inline-actions"><button class="secondary history-edit" onclick="openEditGame('${g.id}')">✏️ Edit game</button><button class="danger" onclick="deleteGame('${g.id}')">🗑 Delete game</button></div>`:''}</div>`}).join('')||'<p>No games recorded yet.</p>';
+}
+async function deleteGame(id){
+ if(!isOrganiser)return;
+ const game=games.find(g=>g.id===id);
+ if(!game)return;
+ const label=game.session_name||'this game';
+ if(!confirm(`Permanently delete ${label} from the league?\n\nThis will also delete its participants and anonymous voting records. This cannot be undone.`))return;
+ const buttons=[...document.querySelectorAll('#historyRows button')];
+ buttons.forEach(b=>b.disabled=true);
+ try{
+  const {error}=await db.rpc('delete_league_game',{p_game_id:id});
+  if(error)throw error;
+  closeEditGame();
+  await loadData();
+  alert('Game deleted successfully.');
+ }catch(e){
+  alert('Could not delete game: '+e.message);
+ }finally{
+  buttons.forEach(b=>b.disabled=false);
+ }
 }
 function closeEditGame(){document.getElementById('editGamePanel').classList.add('hidden')}
 function editParticipantRow(playerId='',commanderId=''){
