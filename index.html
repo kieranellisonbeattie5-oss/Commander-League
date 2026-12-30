@@ -104,7 +104,29 @@ let seasonId = null;
 
 function message(id,text){document.getElementById(id).textContent=text;}
 
+async function signIn(){
+ const email=document.getElementById('email').value.trim();
+ const password=document.getElementById('password').value;
 
+ if(!email || !password){
+  message('loginMessage','Please enter your email and password.');
+  return;
+ }
+
+ message('loginMessage','Signing in...');
+
+ const {error}=await db.auth.signInWithPassword({
+  email:email,
+  password:password
+ });
+
+ if(error){
+  message('loginMessage',error.message);
+  return;
+ }
+
+ await start();
+}
 async function start(){
  const {data:{user},error:userError}=await db.auth.getUser();
 
