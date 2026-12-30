@@ -26,6 +26,8 @@ nav button{margin:0;padding:10px 8px;min-width:0}
 .stat div,.profile-stat div{background:var(--panel2);padding:13px;border-radius:10px;text-align:center}
 .stat strong,.profile-stat strong{display:block;font-size:24px;color:var(--accent)}
 .player{border-bottom:1px solid var(--line);padding:12px 0}
+.avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #b99a61;background:#403451;display:inline-flex;align-items:center;justify-content:center;color:#f4efff;font-weight:bold;flex:0 0 42px}
+.leader-line{display:flex;align-items:center;gap:11px}.avatar-large{width:118px;height:118px;flex-basis:118px;font-size:34px}.photo-editor{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.photo-editor input{max-width:320px}.photo-editor button{width:auto}
 .hidden{display:none!important}label{font-size:13px;color:#c9b8e2;display:block;margin-top:8px}
 .percentage{color:var(--accent);font-weight:bold}
 .click-name{background:none;color:var(--accent);text-align:left;padding:4px 0;margin:0;border:0;width:auto;min-height:0;font-size:16px}
@@ -44,6 +46,7 @@ th{color:var(--accent)}
 .vote-row select{margin:3px 0}
 .badge{display:inline-block;padding:3px 8px;border-radius:20px;background:#403451;color:var(--accent);font-size:12px}
 .link-button{display:block;width:auto;min-height:0;margin:5px 0 0;padding:5px 0;background:transparent;color:var(--accent);border:0;text-align:left;text-decoration:underline;font-size:14px}
+.edit-game-panel{border:1px solid #8064a8;background:#292338;border-radius:12px;padding:14px;margin:14px 0}.edit-game-panel h3{margin-top:0}.history-edit{width:auto;min-height:34px;padding:7px 12px;margin:8px 0 0}
 
 /* Original fantasy trading-card styling for league profiles and achievements */
 .nav-extra{background:#403451!important;border:1px solid #725b91!important}
@@ -129,7 +132,7 @@ th{color:var(--accent)}
  <section id="overview" class="card">
   <h2>Welcome to the battlefield</h2><p>Record your games, track your commanders and see who's leading the league.</p>
   <button id="recordQuick" onclick="show('record')">＋ Record a game</button>
-  <h3>Current season leaders</h3><div id="overviewLeaders">Loading...</div>
+  <h3>Your player photo</h3><div id="ownPhotoEditor" class="photo-editor"><p class="muted">Link your account to a player record to upload a profile photo.</p></div><h3>Current season leaders</h3><div id="overviewLeaders">Loading...</div>
  </section>
  <section id="record" class="card hidden">
   <h2>Record a game</h2>
@@ -148,7 +151,7 @@ th{color:var(--accent)}
  <section id="decks" class="card hidden">
   <h2>⚔ Commander decks</h2><label>Season</label><select id="deckSeason" onchange="renderCommanderStats()"></select><div id="deckRows">Loading...</div><div id="commanderMatchupDetails" class="card hidden"></div>
  </section>
- <section id="history" class="card hidden"><h2>Game history</h2><label>Season</label><select id="historySeason" onchange="renderHistory()"></select><div id="historyRows">Loading...</div></section>
+ <section id="history" class="card hidden"><h2>Game history</h2><label>Season</label><select id="historySeason" onchange="renderHistory()"></select><div id="historyRows">Loading...</div><div id="editGamePanel" class="edit-game-panel hidden"><h3>✏️ Edit recorded game</h3><p class="muted">Correct the game details below. Only organisers can edit games.</p><input type="hidden" id="editGameId"><label>Session name</label><input id="editSession" placeholder="e.g. Friday Commander Night"><div class="form-grid"><div><label>Date played</label><input id="editPlayedAt" type="date"></div><div><label>Season</label><select id="editSeason"></select></div></div><label>Game winner</label><select id="editWinner"></select><div id="editParticipants"></div><p id="editVoteWarning" class="muted"></p><div class="inline-actions"><button onclick="saveEditedGame()">Save changes</button><button class="secondary" onclick="closeEditGame()">Cancel</button></div><p id="editGameMessage" class="muted" aria-live="polite"></p></div></section>
  <section id="votes" class="card hidden">
   <h2>🗳 Anonymous Salt Voting &amp; Fool of the Pod</h2><p class="muted">Rate each opponent's Salt Level from 0 (not salty at all) to 10 (extremely salty), then choose your Fool of the Pod. Your individual votes are anonymous; only combined results are shown.</p>
   <div id="myVoteForms">Loading voting games...</div>
@@ -172,6 +175,9 @@ let currentUser=null,currentProfile=null,currentPlayer=null,isOrganiser=false;
 let voteResultsByGame={},voteTotals={},foolTotals={};
 
 function message(id,text){const el=document.getElementById(id);if(el)el.textContent=text}
+function avatarMarkup(p,large=false){const cls=large?'avatar avatar-large':'avatar';return p?.avatar_url?`<img class="${cls}" src="${escapeHtml(p.avatar_url)}" alt="${escapeHtml(p.display_name||'Player')} profile photo">`:`<span class="${cls}">${escapeHtml((p?.display_name||'?').trim().charAt(0).toUpperCase())}</span>`}
+function renderOwnPhotoEditor(){const el=document.getElementById('ownPhotoEditor');if(!el)return;if(!currentPlayer){el.innerHTML='<p class="muted">Your account is not linked to a player record yet.</p>';return}el.innerHTML=`${avatarMarkup(currentPlayer,true)}<div><strong>${escapeHtml(currentPlayer.display_name)}</strong><label for="profilePhotoFile">Choose a profile photo</label><input id="profilePhotoFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="uploadProfilePhoto(this)"><small>JPG, PNG, WEBP or GIF · Maximum 5 MB</small><p id="photoMessage" class="muted" aria-live="polite"></p></div>`}
+async function uploadProfilePhoto(input){const file=input.files?.[0];if(!file||!currentPlayer||!currentUser)return;if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)){message('photoMessage','Please choose a JPG, PNG, WEBP or GIF image.');input.value='';return}if(file.size>5*1024*1024){message('photoMessage','That image is larger than 5 MB. Please choose a smaller photo.');input.value='';return}message('photoMessage','Uploading photo...');try{const ext=({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[file.type],path=`${currentUser.id}/${Date.now()}.${ext}`;const {error:upErr}=await db.storage.from('player-avatars').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});if(upErr)throw upErr;const {data:{publicUrl}}=db.storage.from('player-avatars').getPublicUrl(path);const {error:dbErr}=await db.from('players').update({avatar_url:publicUrl}).eq('id',currentPlayer.id).eq('linked_user_id',currentUser.id);if(dbErr)throw dbErr;currentPlayer={...currentPlayer,avatar_url:publicUrl};const i=allPlayers.findIndex(p=>p.id===currentPlayer.id);if(i>=0)allPlayers[i]={...allPlayers[i],avatar_url:publicUrl};players=allPlayers.filter(p=>p.is_active!==false);renderOwnPhotoEditor();renderOverview();renderPlayerLeaderboard();message('photoMessage','Profile photo updated!')}catch(e){message('photoMessage','Could not upload photo: '+e.message)}}
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function seasonName(s){return s.name||s.title||s.season_name||s.label||'Season'}
 function commanderName(id){return commanders.find(c=>c.id===id)?.name||'Unknown commander'}
@@ -259,7 +265,7 @@ async function loadData(){
  allPlayers=p.data||[];players=allPlayers.filter(x=>x.is_active!==false);seasons=s.data||[];games=g.data||[];gamePlayers=gp.data||[];commanders=c.data||[];
  const active=seasons.find(x=>x.is_active===true);seasonId=active?.id||seasons[0]?.id||null;
  document.getElementById('playerCount').textContent=players.length;document.getElementById('gameCount').textContent=games.length;document.getElementById('winCount').textContent=games.length;
- populateSeasonSelectors();populateVoteSeason();populateRecordPlayers();renderPlayerLeaderboard();renderCommanderStats();renderHistory();renderOverview();renderHallOfFame();renderAchievements();renderWallOfShame();
+ populateSeasonSelectors();populateVoteSeason();populateRecordPlayers();renderOwnPhotoEditor();renderPlayerLeaderboard();renderCommanderStats();renderHistory();renderOverview();renderHallOfFame();renderAchievements();renderWallOfShame();
  if(isOrganiser)loadManagePlayers();
  await loadVoting();
 }
@@ -320,7 +326,7 @@ function playerStats(season){
 }
 function renderPlayerLeaderboard(){
  const res=playerStats(getSelectedSeason('playerSeason'));
- document.getElementById('leaderRows').innerHTML=res.map((p,i)=>`<div class="player"><button class="click-name" onclick="openPlayerProfile('${p.id}')"><strong>#${i+1} ${escapeHtml(p.display_name)}</strong></button><br><small>${p.wins} wins · ${p.played} games · <span class="percentage">${p.rate.toFixed(1)}%</span> win rate</small><br><small>Most played: ${escapeHtml(p.mostPlayed)}</small></div>`).join('')||'<p>No player statistics available yet.</p>';
+ document.getElementById('leaderRows').innerHTML=res.map((p,i)=>`<div class="player"><div class="leader-line">${avatarMarkup(p)}<div><button class="click-name" onclick="openPlayerProfile('${p.id}')"><strong>#${i+1} ${escapeHtml(p.display_name)}</strong></button><br><small>${p.wins} wins · ${p.played} games · <span class="percentage">${p.rate.toFixed(1)}%</span> win rate</small><br><small>Most played: ${escapeHtml(p.mostPlayed)}</small></div></div></div>`).join('')||'<p>No player statistics available yet.</p>';
 }
 function playerAllTimeSummary(id){
  const rows=gamePlayers.filter(r=>r.player_id===id),played=games.filter(g=>rows.some(r=>r.game_id===g.id)).sort((a,b)=>new Date(a.played_at||0)-new Date(b.played_at||0));
@@ -377,7 +383,7 @@ function openPlayerProfile(id){
  const counts={};rows.forEach(r=>{if(r.commander_id)counts[r.commander_id]=(counts[r.commander_id]||0)+1});
  const perf=Object.entries(counts).map(([cid,count])=>{const cg=played.filter(g=>rows.some(r=>r.game_id===g.id&&r.player_id===id&&r.commander_id===cid)),cw=cg.filter(g=>g.winner_player_id===id).length;return{name:commanderName(cid),games:count,wins:cw,rate:count?cw/count*100:0}}).sort((a,b)=>b.rate-a.rate);
  const earned=achievementsForPlayer(id).filter(a=>a.earned),hist=played.map(g=>{const own=rows.find(r=>r.game_id===g.id&&r.player_id===id);return{g,commander:commanderName(own?.commander_id),won:g.winner_player_id===id}});
- document.getElementById('playerProfileContent').innerHTML=`<div class="tcg-card gold"><div class="tcg-inner"><div class="tcg-title"><span>${escapeHtml(p.display_name)}</span><span>✦ COMMANDER LEAGUE</span></div><div class="profile-hero"><div class="profile-emblem">⚔️</div><div><div class="tcg-type">Legendary Player</div><h2 style="color:#30271f;margin:8px 0">${escapeHtml(p.display_name)}</h2><p class="tcg-text">${earned.length} achievements unlocked · ${st.bestStreak} game winning streak record</p><span class="record-chip">${st.wins} wins</span><span class="record-chip">${st.rate.toFixed(1)}% win rate</span></div></div><div class="tcg-type">Player statistics</div><div class="profile-stat"><div><strong>${st.played}</strong><small>Games</small></div><div><strong>${st.wins}</strong><small>Wins</small></div><div><strong>${st.rate.toFixed(1)}%</strong><small>Win rate</small></div></div><div class="profile-stat"><div><strong>${salt&&salt.count?(salt.sum/salt.count).toFixed(2):'—'}</strong><small>Average salt / 10</small></div><div><strong>${foolAwards}</strong><small>Fool awards</small></div><div><strong>${st.bestStreak}</strong><small>Best win streak</small></div></div><div class="tcg-power">${st.wins} / ${st.played}</div></div></div><h3>Achievement cards</h3><div class="tcg-grid">${achievementsForPlayer(id).map(a=>achievementCard(a)).join('')}</div><h3>Commander performance</h3>${perf.length?`<div class="table-wrap"><table><thead><tr><th>Commander</th><th>Games</th><th>Wins</th><th>Win %</th></tr></thead><tbody>${perf.map(c=>`<tr><td>${escapeHtml(c.name)}</td><td>${c.games}</td><td>${c.wins}</td><td class="percentage">${c.rate.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No commander data recorded.</p>'}<h3>Game history</h3>${hist.map(h=>`<div class="player"><strong>${h.won?'🏆 Win':'Game played'}</strong><br><small>${escapeHtml(h.g.session_name||'Commander game')} · ${h.g.played_at?new Date(h.g.played_at).toLocaleDateString():'Date unavailable'}</small><br><small>Commander: ${escapeHtml(h.commander)}</small></div>`).join('')||'<p>No games recorded.</p>'}`;
+ document.getElementById('playerProfileContent').innerHTML=`<div class="tcg-card gold"><div class="tcg-inner"><div class="tcg-title"><span>${escapeHtml(p.display_name)}</span><span>✦ COMMANDER LEAGUE</span></div><div class="profile-hero"><div class="profile-emblem" style="border-radius:50%;min-height:118px;height:118px;width:118px;overflow:hidden;padding:0">${p.avatar_url?`<img src="${escapeHtml(p.avatar_url)}" alt="Profile photo" style="width:100%;height:100%;object-fit:cover">`:'⚔️'}</div><div><div class="tcg-type">Legendary Player</div><h2 style="color:#30271f;margin:8px 0">${escapeHtml(p.display_name)}</h2><p class="tcg-text">${earned.length} achievements unlocked · ${st.bestStreak} game winning streak record</p><span class="record-chip">${st.wins} wins</span><span class="record-chip">${st.rate.toFixed(1)}% win rate</span></div></div><div class="tcg-type">Player statistics</div><div class="profile-stat"><div><strong>${st.played}</strong><small>Games</small></div><div><strong>${st.wins}</strong><small>Wins</small></div><div><strong>${st.rate.toFixed(1)}%</strong><small>Win rate</small></div></div><div class="profile-stat"><div><strong>${salt&&salt.count?(salt.sum/salt.count).toFixed(2):'—'}</strong><small>Average salt / 10</small></div><div><strong>${foolAwards}</strong><small>Fool awards</small></div><div><strong>${st.bestStreak}</strong><small>Best win streak</small></div></div><div class="tcg-power">${st.wins} / ${st.played}</div></div></div><h3>Achievement cards</h3><div class="tcg-grid">${achievementsForPlayer(id).map(a=>achievementCard(a)).join('')}</div><h3>Commander performance</h3>${perf.length?`<div class="table-wrap"><table><thead><tr><th>Commander</th><th>Games</th><th>Wins</th><th>Win %</th></tr></thead><tbody>${perf.map(c=>`<tr><td>${escapeHtml(c.name)}</td><td>${c.games}</td><td>${c.wins}</td><td class="percentage">${c.rate.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No commander data recorded.</p>'}<h3>Game history</h3>${hist.map(h=>`<div class="player"><strong>${h.won?'🏆 Win':'Game played'}</strong><br><small>${escapeHtml(h.g.session_name||'Commander game')} · ${h.g.played_at?new Date(h.g.played_at).toLocaleDateString():'Date unavailable'}</small><br><small>Commander: ${escapeHtml(h.commander)}</small></div>`).join('')||'<p>No games recorded.</p>'}`;
  show('playerProfile');
 }
 function renderCommanderStats(){
@@ -399,9 +405,58 @@ function openCommanderMatchups(id){
 }
 function renderHistory(){
  const list=filteredGames(getSelectedSeason('historySeason')),rows=gameParticipants(list);
- document.getElementById('historyRows').innerHTML=list.map(g=>{const ps=rows.filter(r=>r.game_id===g.id);return`<div class="player"><strong>🏆 ${escapeHtml(playerName(g.winner_player_id))}</strong><br><small>${escapeHtml(g.session_name||'Commander game')} · ${g.played_at?new Date(g.played_at).toLocaleDateString():'Date unavailable'}</small><br><small>${ps.map(r=>`${escapeHtml(playerName(r.player_id))} (${escapeHtml(commanderName(r.commander_id))})`).join(' · ')}</small>${voteResultsByGame[g.id]?.submissions?`<br><small class="muted">Anonymous votes submitted: ${voteResultsByGame[g.id].submissions}</small>`:''}</div>`}).join('')||'<p>No games recorded yet.</p>';
+ document.getElementById('historyRows').innerHTML=list.map(g=>{const ps=rows.filter(r=>r.game_id===g.id);return`<div class="player"><strong>🏆 ${escapeHtml(playerName(g.winner_player_id))}</strong><br><small>${escapeHtml(g.session_name||'Commander game')} · ${g.played_at?new Date(g.played_at).toLocaleDateString():'Date unavailable'}</small><br><small>${ps.map(r=>`${escapeHtml(playerName(r.player_id))} (${escapeHtml(commanderName(r.commander_id))})`).join(' · ')}</small>${voteResultsByGame[g.id]?.submissions?`<br><small class="muted">Anonymous votes submitted: ${voteResultsByGame[g.id].submissions}</small>`:''}${isOrganiser?`<br><button class="secondary history-edit" onclick="openEditGame('${g.id}')">✏️ Edit game</button>`:''}</div>`}).join('')||'<p>No games recorded yet.</p>';
 }
-function renderOverview(){const leaders=playerStats(seasonId).filter(p=>p.played>0).slice(0,5);document.getElementById('overviewLeaders').innerHTML=leaders.map((p,i)=>`<div class="player"><strong>#${i+1} ${escapeHtml(p.display_name)}</strong><br><small>${p.wins} wins · ${p.rate.toFixed(1)}% win rate</small></div>`).join('')||'<p class="muted">No games recorded in this season yet.</p>'}
+function closeEditGame(){document.getElementById('editGamePanel').classList.add('hidden')}
+function editParticipantRow(playerId='',commanderId=''){
+ const wrap=document.getElementById('editParticipants'),row=document.createElement('div');row.className='player form-grid';
+ const player=document.createElement('select');player.className='edit-player';player.innerHTML='<option value="">Choose player</option>'+players.map(p=>`<option value="${p.id}">${escapeHtml(p.display_name)}</option>`).join('');player.value=playerId;
+ const commander=document.createElement('input');commander.className='edit-commander';commander.placeholder='Commander played';commander.value=commanderId?commanderName(commanderId):'';
+ row.append(player,commander);wrap.append(row);
+}
+async function openEditGame(id){
+ if(!isOrganiser)return;
+ const g=games.find(x=>x.id===id);if(!g)return;
+ const panel=document.getElementById('editGamePanel'),rows=gamePlayers.filter(r=>r.game_id===id);
+ document.getElementById('editGameId').value=id;document.getElementById('editSession').value=g.session_name||'';
+ const d=g.played_at?new Date(g.played_at):new Date();document.getElementById('editPlayedAt').value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+ document.getElementById('editSeason').innerHTML=seasons.map(x=>`<option value="${x.id}">${escapeHtml(seasonName(x))}</option>`).join('');document.getElementById('editSeason').value=g.season_id||'';
+ const winnerChoices=allPlayers.filter(x=>!rows.length||rows.some(r=>r.player_id===x.id));document.getElementById('editWinner').innerHTML='<option value="">Choose winner</option>'+winnerChoices.map(x=>`<option value="${x.id}">${escapeHtml(x.display_name)}</option>`).join('');document.getElementById('editWinner').value=g.winner_player_id||'';
+ const {data:voteData,error:voteError}=await db.rpc('get_game_vote_results',{p_game_id:id});
+ const votesSubmitted=!voteError&&Number(voteData?.submissions||0)>0;
+ document.getElementById('editParticipants').innerHTML='<h3>Players and commanders</h3>';
+ if(votesSubmitted){document.getElementById('editVoteWarning').textContent='Votes have already been submitted for this game, so its player list and commanders are locked to protect the anonymous voting results. You can still correct the date, session name, season and winner.';document.getElementById('editParticipants').innerHTML+='<p class="muted">'+rows.map(r=>`${escapeHtml(playerName(r.player_id))} — ${escapeHtml(commanderName(r.commander_id))}`).join('<br>')+'</p>';}
+ else{document.getElementById('editVoteWarning').textContent='You can change the players and commanders. At least two different players must be included.';rows.forEach(r=>editParticipantRow(r.player_id,r.commander_id));document.getElementById('editParticipants').insertAdjacentHTML('beforeend','<button type="button" class="secondary" onclick="editParticipantRow()">＋ Add player</button>');}
+ message('editGameMessage','');panel.classList.remove('hidden');panel.scrollIntoView({behavior:'smooth',block:'start'});
+ panel.dataset.lockParticipants=votesSubmitted?'true':'false';
+}
+async function saveEditedGame(){
+ if(!isOrganiser)return;
+ const id=document.getElementById('editGameId').value,g=games.find(x=>x.id===id);if(!g)return;
+ const winner=document.getElementById('editWinner').value,season=document.getElementById('editSeason').value,date=document.getElementById('editPlayedAt').value;
+ if(!winner||!season||!date){message('editGameMessage','Please choose a winner, season and date.');return}
+ let entries=[];
+ if(document.getElementById('editGamePanel').dataset.lockParticipants!=='true'){
+  entries=[...document.querySelectorAll('#editParticipants .edit-player')].map((el,i)=>({player_id:el.value,commander:document.querySelectorAll('#editParticipants .edit-commander')[i]?.value.trim()||''}));
+  if(entries.length<2||entries.some(x=>!x.player_id||!x.commander)){message('editGameMessage','Add at least two players and a commander for each.');return}
+  if(new Set(entries.map(x=>x.player_id)).size!==entries.length){message('editGameMessage','Each player can only appear once in a game.');return}
+  if(!entries.some(x=>x.player_id===winner)){message('editGameMessage','The winner must be one of the players in this game.');return}
+ }
+ const btn=document.querySelector('#editGamePanel .inline-actions button');btn.disabled=true;message('editGameMessage','Saving corrections...');
+ try{
+  const updates={session_name:document.getElementById('editSession').value.trim()||null,played_at:new Date(date+'T12:00:00').toISOString(),season_id:season,winner_player_id:winner,status:'completed'};
+  const {error:ge}=await db.from('games').update(updates).eq('id',id);if(ge)throw ge;
+  if(document.getElementById('editGamePanel').dataset.lockParticipants!=='true'){
+   for(const e of entries){const {error}=await db.from('commanders').upsert({name:e.commander},{onConflict:'name',ignoreDuplicates:true});if(error)throw error}
+   const names=[...new Set(entries.map(x=>x.commander))],{data:cd,error:ce}=await db.from('commanders').select('id,name').in('name',names);if(ce)throw ce;
+   const participants=entries.map(e=>({game_id:id,player_id:e.player_id,commander_id:cd.find(c=>c.name===e.commander)?.id}));if(participants.some(x=>!x.commander_id))throw new Error('Could not find one of the selected commanders.');
+   const {error:de}=await db.from('game_players').delete().eq('game_id',id);if(de)throw de;
+   const {error:pe}=await db.from('game_players').insert(participants);if(pe)throw pe;
+  }
+  closeEditGame();await loadData();message('editGameMessage','Game updated.');
+ }catch(e){message('editGameMessage','Could not save changes: '+e.message)}finally{btn.disabled=false}
+}
+function renderOverview(){const leaders=playerStats(seasonId).filter(p=>p.played>0).slice(0,5);document.getElementById('overviewLeaders').innerHTML=leaders.map((p,i)=>`<div class="player"><div class="leader-line">${avatarMarkup(p)}<div><strong>#${i+1} ${escapeHtml(p.display_name)}</strong><br><small>${p.wins} wins · ${p.rate.toFixed(1)}% win rate</small></div></div></div>`).join('')||'<p class="muted">No games recorded in this season yet.</p>'}
 async function loadVoting(){
  if(!currentPlayer){document.getElementById('myVoteForms').innerHTML='<p class="muted">Voting is available to approved accounts linked to a player record.</p>';return}
  const myGames=games.filter(g=>gamePlayers.some(r=>r.game_id===g.id&&r.player_id===currentPlayer.id));
@@ -496,5 +551,6 @@ db.auth.getSession().then(({data,error})=>{if(error){console.error(error);return
 </script>
 </body>
 </html>
+
 
 
