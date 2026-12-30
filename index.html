@@ -43,6 +43,7 @@ th{color:var(--accent)}
 .vote-row{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center}
 .vote-row select{margin:3px 0}
 .badge{display:inline-block;padding:3px 8px;border-radius:20px;background:#403451;color:var(--accent);font-size:12px}
+.link-button{display:block;width:auto;min-height:0;margin:5px 0 0;padding:5px 0;background:transparent;color:var(--accent);border:0;text-align:left;text-decoration:underline;font-size:14px}
 
 /* Original fantasy trading-card styling for league profiles and achievements */
 .nav-extra{background:#403451!important;border:1px solid #725b91!important}
@@ -88,12 +89,19 @@ th{color:var(--accent)}
   <label>Email address</label><input id="email" type="email" autocomplete="username" placeholder="Email address">
   <label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password">
   <div class="inline-actions"><button onclick="signIn()">Sign in</button><button class="secondary" onclick="showRegister()">Create account</button></div>
+  <button type="button" class="link-button" onclick="sendPasswordReset()">Forgot password?</button>
  </div>
  <div id="registerFields" class="hidden">
   <label>Your player name</label><input id="regName" autocomplete="name" placeholder="Display name">
   <label>Email address</label><input id="regEmail" type="email" autocomplete="email" placeholder="Email address">
   <label>Password (at least 6 characters)</label><input id="regPassword" type="password" autocomplete="new-password" placeholder="Password">
   <div class="inline-actions"><button onclick="registerAccount()">Register</button><button class="secondary" onclick="showLogin()">Back to sign in</button></div>
+ </div>
+ <div id="resetPasswordFields" class="hidden">
+  <h3>Choose a new password</h3>
+  <label>New password (at least 6 characters)</label><input id="newPassword" type="password" autocomplete="new-password" placeholder="New password">
+  <label>Confirm new password</label><input id="confirmNewPassword" type="password" autocomplete="new-password" placeholder="Confirm new password">
+  <div class="inline-actions"><button onclick="saveNewPassword()">Save new password</button><button class="secondary" onclick="showLogin()">Back to sign in</button></div>
  </div>
  <p id="loginMessage" class="muted" aria-live="polite"></p>
 </section>
@@ -168,8 +176,28 @@ function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;',
 function seasonName(s){return s.name||s.title||s.season_name||s.label||'Season'}
 function commanderName(id){return commanders.find(c=>c.id===id)?.name||'Unknown commander'}
 function playerName(id){return allPlayers.find(p=>p.id===id)?.display_name||'Unknown player'}
-function showLogin(){document.getElementById('loginFields').classList.remove('hidden');document.getElementById('registerFields').classList.add('hidden');message('loginMessage','')}
-function showRegister(){document.getElementById('loginFields').classList.add('hidden');document.getElementById('registerFields').classList.remove('hidden');message('loginMessage','')}
+function showLogin(){document.getElementById('loginFields').classList.remove('hidden');document.getElementById('registerFields').classList.add('hidden');document.getElementById('resetPasswordFields').classList.add('hidden');message('loginMessage','')}
+function showRegister(){document.getElementById('loginFields').classList.add('hidden');document.getElementById('registerFields').classList.remove('hidden');document.getElementById('resetPasswordFields').classList.add('hidden');message('loginMessage','')}
+async function sendPasswordReset(){
+ const email=document.getElementById('email').value.trim();
+ if(!email){message('loginMessage','Enter your account email address above first, then select Forgot password again.');document.getElementById('email').focus();return}
+ message('loginMessage','Sending password reset email...');
+ const redirectTo=window.location.origin+window.location.pathname;
+ const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo});
+ if(error){message('loginMessage','Could not send reset email: '+error.message);return}
+ message('loginMessage','Password reset email sent. Check your inbox and follow the link to choose a new password. If it does not arrive, check your spam folder.');
+}
+async function saveNewPassword(){
+ const password=document.getElementById('newPassword').value,confirmPassword=document.getElementById('confirmNewPassword').value;
+ if(password.length<6){message('loginMessage','Your new password must be at least 6 characters.');return}
+ if(password!==confirmPassword){message('loginMessage','The passwords do not match.');return}
+ message('loginMessage','Updating your password...');
+ const {error}=await db.auth.updateUser({password});
+ if(error){message('loginMessage','Could not update password: '+error.message);return}
+ document.getElementById('newPassword').value='';document.getElementById('confirmNewPassword').value='';
+ await db.auth.signOut();
+ showLogin();message('loginMessage','Your password has been changed successfully. You can now sign in with your new password.');
+}
 async function signIn(){
  const email=document.getElementById('email').value.trim(),password=document.getElementById('password').value;
  if(!email||!password){message('loginMessage','Please enter your email and password.');return}
@@ -457,8 +485,16 @@ async function approveAndLink(userId){
 async function rejectAccount(userId){if(!confirm('Reject this player registration?'))return;const {error}=await db.from('profiles').update({approval_status:'rejected'}).eq('user_id',userId);if(error){alert(error.message);return}await loadManagePlayers()}
 async function renamePlayer(id){const p=allPlayers.find(x=>x.id===id),name=prompt('Enter the player name:',p?.display_name||'');if(name===null||!name.trim())return;const {error}=await db.from('players').update({display_name:name.trim()}).eq('id',id);if(error){alert(error.message);return}await loadData()}
 async function togglePlayer(id,active){const {error}=await db.from('players').update({is_active:!active}).eq('id',id);if(error){alert(error.message);return}await loadData()}
+db.auth.onAuthStateChange((event,session)=>{
+ if(event==='PASSWORD_RECOVERY'){
+  document.getElementById('app').classList.add('hidden');document.getElementById('pendingScreen').classList.add('hidden');document.getElementById('headerActions').classList.add('hidden');document.getElementById('login').classList.remove('hidden');
+  document.getElementById('loginFields').classList.add('hidden');document.getElementById('registerFields').classList.add('hidden');document.getElementById('resetPasswordFields').classList.remove('hidden');
+  message('loginMessage','Enter and confirm your new password below.');
+ }
+});
 db.auth.getSession().then(({data,error})=>{if(error){console.error(error);return}if(data.session)start()});
 </script>
 </body>
 </html>
+
 
