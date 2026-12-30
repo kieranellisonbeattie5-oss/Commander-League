@@ -1,39 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commander League</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{color-scheme:dark;--bg:#10121b;--panel:#201f2e;--panel2:#30283f;--line:#393348;--accent:#d2b5ff;--purple:#7654a8;--muted:#aaa1ba}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#f4efff;font-family:Arial,sans-serif;line-height:1.45}
+header{padding:18px 22px;background:#1d1a2b;border-bottom:1px solid #40334f;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+h1{margin:0;color:var(--accent);font-size:25px}h2{font-size:20px;color:var(--accent);margin-top:0}h3{font-size:16px;color:var(--accent);margin-top:22px}
+small,.muted{color:var(--muted)}small{font-size:12px}
+main{max-width:1050px;margin:auto;padding:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:17px;margin:14px 0}
+input,select,button,textarea{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #514666;background:#171622;color:white;font-size:15px;min-height:44px}
+button{background:var(--purple);border:0;font-weight:bold;cursor:pointer}
+button.secondary{background:#373044;border:1px solid #514666}
+button.danger{background:#8b394b}
+button:disabled{opacity:.5;cursor:not-allowed}
+.header-actions{display:flex;align-items:center;gap:10px}.header-actions button{width:auto;margin:0}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:14px 0}
+nav button{margin:0;padding:10px 8px;min-width:0}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.stat div,.profile-stat div{background:var(--panel2);padding:13px;border-radius:10px;text-align:center}
+.stat strong,.profile-stat strong{display:block;font-size:24px;color:var(--accent)}
+.player{border-bottom:1px solid var(--line);padding:12px 0}
+.avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #b99a61;background:#403451;display:inline-flex;align-items:center;justify-content:center;color:#f4efff;font-weight:bold;flex:0 0 42px}
+.leader-line{display:flex;align-items:center;gap:11px}.avatar-large{width:118px;height:118px;flex-basis:118px;font-size:34px}.photo-editor{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.photo-editor input{max-width:320px}.photo-editor button{width:auto}
+.hidden{display:none!important}label{font-size:13px;color:#c9b8e2;display:block;margin-top:8px}
+.percentage{color:var(--accent);font-weight:bold}
+.click-name{background:none;color:var(--accent);text-align:left;padding:4px 0;margin:0;border:0;width:auto;min-height:0;font-size:16px}
+.click-name:hover{text-decoration:underline}
+.table-wrap{overflow-x:auto;max-width:100%}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;min-width:480px}
+th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--accent)}
+.profile-stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.profile-stat div{padding:12px}.profile-stat strong{font-size:20px}
+.back-button{width:auto;padding:8px 14px}
+.inline-actions{display:flex;gap:8px;flex-wrap:wrap}.inline-actions button{flex:1}
+.notice{padding:12px;background:#30283f;border-radius:9px;margin:10px 0}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vote-row{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center}
+.vote-row select{margin:3px 0}
+.badge{display:inline-block;padding:3px 8px;border-radius:20px;background:#403451;color:var(--accent);font-size:12px}
+.link-button{display:block;width:auto;min-height:0;margin:5px 0 0;padding:5px 0;background:transparent;color:var(--accent);border:0;text-align:left;text-decoration:underline;font-size:14px}
+.edit-game-panel{border:1px solid #8064a8;background:#292338;border-radius:12px;padding:14px;margin:14px 0}.edit-game-panel h3{margin-top:0}.history-edit{width:auto;min-height:34px;padding:7px 12px;margin:8px 0 0}
+
+/* Original fantasy trading-card styling for league profiles and achievements */
+.nav-extra{background:#403451!important;border:1px solid #725b91!important}
+.tcg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:14px;margin:14px 0}
+.tcg-card{position:relative;overflow:hidden;min-height:300px;padding:9px;border-radius:16px;background:linear-gradient(145deg,#d8c6a0,#756347 48%,#241f29);border:2px solid #b99a61;box-shadow:0 7px 18px #0008;color:#211b18}
+.tcg-inner{height:100%;min-height:278px;padding:10px;border-radius:10px;border:1px solid #ead9ad;background:linear-gradient(160deg,#eee3c6,#c8b58c 55%,#e6d9b8);display:flex;flex-direction:column;gap:8px}
+.tcg-title{font-family:Georgia,serif;font-weight:bold;font-size:17px;display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #776447;padding-bottom:6px}
+.tcg-art{height:112px;border:2px solid #88724d;border-radius:5px;background:radial-gradient(ellipse at 50% 35%,#e9d7a1 0,#927e65 38%,#40394b 72%,#1d1a2b 100%);display:flex;align-items:center;justify-content:center;font-size:48px;text-shadow:0 3px 9px #0009;color:#fff0cf}
+.tcg-type{font:italic 12px Georgia,serif;border-top:1px solid #8d7957;border-bottom:1px solid #8d7957;padding:4px 0;color:#493c2b}
+.tcg-text{font:13px Georgia,serif;line-height:1.4;flex:1;color:#30271f}
+.tcg-power{align-self:flex-end;border:2px solid #756044;border-radius:7px;padding:2px 9px;background:#eee3c6;font:bold 15px Georgia,serif}
+.tcg-card.gold{background:linear-gradient(145deg,#fff0a8,#b17b24 48%,#4a3212)}
+.tcg-card.silver{background:linear-gradient(145deg,#f4f4f4,#9b9b9b 48%,#34343a)}
+.tcg-card.bronze{background:linear-gradient(145deg,#f0c29b,#9b5c36 48%,#3e241d)}
+.tcg-card.mythic{background:linear-gradient(145deg,#ffcf79,#9e3d35 48%,#291c37)}
+.tcg-card.locked{filter:saturate(.35);opacity:.65}
+.tcg-section{margin-top:20px}.record-chip{display:inline-block;background:#e4d6b5;color:#392f23;border-radius:12px;padding:3px 8px;font:12px Georgia,serif;margin:2px}
+.profile-hero{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:center}
+.profile-emblem{min-height:150px;border:5px ridge #b99a61;border-radius:12px;background:radial-gradient(circle,#bba7d7,#4c3c65 65%,#211b2d);display:flex;align-items:center;justify-content:center;font-size:65px}
+@media(max-width:480px){.profile-hero{grid-template-columns:1fr}.profile-emblem{min-height:100px}.tcg-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tcg-card{min-height:275px;padding:6px}.tcg-inner{min-height:255px;padding:7px}.tcg-art{height:90px}}
+@media(max-width:700px){
+ header{padding:14px}.header-actions{width:100%}.header-actions button{flex:1}
+ main{padding:9px}.card{padding:13px;margin:10px 0}
+ nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ nav button{font-size:13px;padding:9px 4px}
+ .stat strong{font-size:19px}.profile-stat{grid-template-columns:repeat(3,1fr)}
+ th,td{padding:8px 6px;font-size:12px}
+ .form-grid{grid-template-columns:1fr}
+ .vote-row{grid-template-columns:1fr 90px}
+}
+@media(max-width:380px){nav{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-stat strong{font-size:17px}}
+</style>
+</head>
+<body>
+<header>
+ <div><h1>⚔ COMMANDER LEAGUE</h1><small>Your group's Magic: The Gathering league</small></div>
+ <div id="headerActions" class="header-actions hidden"><span id="signedInAs" class="muted"></span><button class="secondary" onclick="signOut()">Log out</button></div>
+</header>
+<main>
+<section id="login" class="card">
+ <h2>Welcome to Commander League</h2>
+ <div id="loginFields">
+  <label>Email address</label><input id="email" type="email" autocomplete="username" placeholder="Email address">
+  <label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password">
+  <div class="inline-actions"><button onclick="signIn()">Sign in</button><button class="secondary" onclick="showRegister()">Create account</button></div>
+  <button type="button" class="link-button" onclick="sendPasswordReset()">Forgot password?</button>
+ </div>
+ <div id="registerFields" class="hidden">
+  <label>Your player name</label><input id="regName" autocomplete="name" placeholder="Display name">
+  <label>Email address</label><input id="regEmail" type="email" autocomplete="email" placeholder="Email address">
+  <label>Password (at least 6 characters)</label><input id="regPassword" type="password" autocomplete="new-password" placeholder="Password">
+  <div class="inline-actions"><button onclick="registerAccount()">Register</button><button class="secondary" onclick="showLogin()">Back to sign in</button></div>
+ </div>
+ <div id="resetPasswordFields" class="hidden">
+  <h3>Choose a new password</h3>
+  <label>New password (at least 6 characters)</label><input id="newPassword" type="password" autocomplete="new-password" placeholder="New password">
+  <label>Confirm new password</label><input id="confirmNewPassword" type="password" autocomplete="new-password" placeholder="Confirm new password">
+  <div class="inline-actions"><button onclick="saveNewPassword()">Save new password</button><button class="secondary" onclick="showLogin()">Back to sign in</button></div>
+ </div>
+ <p id="loginMessage" class="muted" aria-live="polite"></p>
+</section>
+<section id="pendingScreen" class="card hidden">
+ <h2>Account awaiting approval</h2><p id="pendingMessage">Your registration has been received. An organiser must approve your account and link it to your existing player record before you can participate.</p>
+ <button class="secondary" onclick="signOut()">Log out</button>
+</section>
+<section id="app" class="hidden">
+ <div class="card">
+  <div class="stat"><div><strong id="playerCount">0</strong><small>Players</small></div><div><strong id="gameCount">0</strong><small>Games</small></div><div><strong id="winCount">0</strong><small>Wins recorded</small></div></div>
+  <p id="welcome" class="muted"></p>
+ </div>
+ <nav id="mainNav">
+  <button onclick="show('overview')">Overview</button>
+  <button id="recordNav" onclick="show('record')">Record game</button>
+  <button onclick="show('leaderboard')">Players</button>
+  <button onclick="show('decks')">Decks</button>
+  <button onclick="show('history')">History</button>
+  <button onclick="show('hallOfFame')" class="nav-extra">Hall of Fame</button>
+  <button onclick="show('achievements')" class="nav-extra">Achievements</button>
+  <button onclick="show('wallOfShame')" class="nav-extra">Wall of Shame</button>
+  <button id="votesNav" onclick="show('votes')">Voting</button>
+  <button id="manageNav" class="hidden" onclick="show('manage')">Manage players</button>
+ </nav>
+ <section id="overview" class="card">
+  <h2>Welcome to the battlefield</h2><p>Record your games, track your commanders and see who's leading the league.</p>
+  <button id="recordQuick" onclick="show('record')">＋ Record a game</button>
+  <h3>Your player photo</h3><div id="ownPhotoEditor" class="photo-editor"><p class="muted">Link your account to a player record to upload a profile photo.</p></div><h3>Current season leaders</h3><div id="overviewLeaders">Loading...</div>
+ </section>
+ <section id="record" class="card hidden">
+  <h2>Record a game</h2>
+  <label>Session name (optional)</label><input id="session" placeholder="e.g. Friday Commander Night">
+  <div id="participants"></div><button class="secondary" onclick="addParticipant()">＋ Add player</button>
+  <label>Game winner</label><select id="winner"><option value="">Choose winner</option></select>
+  <button id="saveButton" onclick="saveGame()">Save game</button><p id="gameMessage" class="muted"></p>
+ </section>
+ <section id="leaderboard" class="card hidden">
+  <h2>🏆 Player leaderboard</h2><label>Season</label><select id="playerSeason" onchange="renderPlayerLeaderboard()"></select><div id="leaderRows">Loading...</div>
+ </section>
+ <section id="playerProfile" class="card hidden"><button class="secondary back-button" onclick="show('leaderboard')">← Back to players</button><div id="playerProfileContent"></div></section>
+ <section id="hallOfFame" class="card hidden"><h2>🏆 Hall of Fame</h2><p class="muted">All-time legends, league records and champions.</p><div id="hallOfFameContent">Loading...</div></section>
+ <section id="achievements" class="card hidden"><h2>🎖 Achievement Gallery</h2><p class="muted">Earn achievements by playing, winning and making league history.</p><div id="achievementContent">Loading...</div></section>
+ <section id="wallOfShame" class="card hidden"><h2>☠ Wall of Shame</h2><p class="muted">Not every record is one to celebrate...</p><div id="wallOfShameContent">Loading...</div></section>
+ <section id="decks" class="card hidden">
+  <h2>⚔ Commander decks</h2><label>Season</label><select id="deckSeason" onchange="renderCommanderStats()"></select><div id="deckRows">Loading...</div><div id="commanderMatchupDetails" class="card hidden"></div>
+ </section>
+ <section id="history" class="card hidden"><h2>Game history</h2><label>Season</label><select id="historySeason" onchange="renderHistory()"></select><div id="historyRows">Loading...</div><div id="editGamePanel" class="edit-game-panel hidden"><h3>✏️ Edit recorded game</h3><p class="muted">Correct the game details below. Only organisers can edit games.</p><input type="hidden" id="editGameId"><label>Session name</label><input id="editSession" placeholder="e.g. Friday Commander Night"><div class="form-grid"><div><label>Date played</label><input id="editPlayedAt" type="date"></div><div><label>Season</label><select id="editSeason"></select></div></div><label>Game winner</label><select id="editWinner"></select><div id="editParticipants"></div><p id="editVoteWarning" class="muted"></p><div class="inline-actions"><button onclick="saveEditedGame()">Save changes</button><button class="secondary" onclick="closeEditGame()">Cancel</button></div><p id="editGameMessage" class="muted" aria-live="polite"></p></div></section>
+ <section id="votes" class="card hidden">
+  <h2>🗳 Anonymous Salt Voting &amp; Fool of the Pod</h2><p class="muted">Rate each opponent's Salt Level from 0 (not salty at all) to 10 (extremely salty), then choose your Fool of the Pod. Your individual votes are anonymous; only combined results are shown.</p>
+  <div id="myVoteForms">Loading voting games...</div>
+  <h3>Salt leaderboard</h3><label>Voting statistics season</label><select id="voteSeason" onchange="loadVoteLeaderboards()"><option value="all">All seasons</option></select><div id="saltLeaderboard">Loading...</div>
+  <h3>Fool of the Pod awards</h3><div id="foolLeaderboard">Loading...</div>
+ </section>
+ <section id="manage" class="card hidden">
+  <h2>Manage player accounts</h2><p class="muted">Approve registrations and link each account to its existing player record. Email addresses are visible to organisers only.</p>
+  <div class="card"><h3>Add a brand-new player</h3><p class="muted">Use this when someone is new to the league and does not have an existing player record. This creates an additional player slot without changing your existing players or their history.</p><label>New player's display name</label><input id="newPlayerName" placeholder="Enter player name" maxlength="80"><button onclick="createPlayerRecord()">＋ Add new player</button><p id="newPlayerMessage" class="muted" aria-live="polite"></p></div>
+  <div id="registrationRows">Loading registrations...</div>
+  <h3>Player records</h3><div id="managePlayerRows"></div>
+ </section>
+</section>
+</main>
+<script>
+const SUPABASE_URL="https://dkiytitncfnhddnmhyzp.supabase.co";
+const SUPABASE_KEY="sb_publishable_Qqu2-2nmt6KbTxwQ2hjr0Q__UkBoEqO";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let players=[],allPlayers=[],seasons=[],games=[],gamePlayers=[],commanders=[],seasonId=null;
+let currentUser=null,currentProfile=null,currentPlayer=null,isOrganiser=false;
+let voteResultsByGame={},voteTotals={},foolTotals={};
+
 function message(id,text){const el=document.getElementById(id);if(el)el.textContent=text}
 function avatarMarkup(p,large=false){const cls=large?'avatar avatar-large':'avatar';return p?.avatar_url?`<img class="${cls}" src="${escapeHtml(p.avatar_url)}" alt="${escapeHtml(p.display_name||'Player')} profile photo">`:`<span class="${cls}">${escapeHtml((p?.display_name||'?').trim().charAt(0).toUpperCase())}</span>`}
 function renderOwnPhotoEditor(){const el=document.getElementById('ownPhotoEditor');if(!el)return;if(!currentPlayer){el.innerHTML='<p class="muted">Your account is not linked to a player record yet.</p>';return}el.innerHTML=`${avatarMarkup(currentPlayer,true)}<div><strong>${escapeHtml(currentPlayer.display_name)}</strong><label for="profilePhotoFile">Choose a profile photo</label><input id="profilePhotoFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="uploadProfilePhoto(this)"><small>JPG, PNG, WEBP or GIF · Maximum 5 MB</small><p id="photoMessage" class="muted" aria-live="polite"></p></div>`}
-async function uploadProfilePhoto(input){const file=input.files?.[0];if(!file||!currentPlayer||!currentUser)return;if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)){message('photoMessage','Please choose a JPG, PNG, WEBP or GIF image.');input.value='';return}if(file.size>5*1024*1024){message('photoMessage','That image is larger than 5 MB. Please choose a smaller photo.');input.value='';return}message('photoMessage','Uploading photo...');try{const ext=({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[file.type],path=`${currentUser.id}/${Date.now()}.${ext}`;const {error:upErr}=await db.storage.from('player-avatars').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});if(upErr)throw upErr;const {data:{publicUrl}}=db.storage.from('player-avatars').getPublicUrl(path);const {error:dbErr}=await db.from('players').update({avatar_url:publicUrl}).eq('id',currentPlayer.id).eq('linked_user_id',currentUser.id);if(dbErr)throw dbErr;currentPlayer={...currentPlayer,avatar_url:publicUrl};const i=allPlayers.findIndex(p=>p.id===currentPlayer.id);if(i>=0)allPlayers[i]={...allPlayers[i],avatar_url:publicUrl};players=allPlayers.filter(p=>p.is_active!==false);renderOwnPhotoEditor();renderOverview();renderPlayerLeaderboard();message('photoMessage','Profile photo updated!')}catch(e){message('photoMessage','Could not upload photo: '+e.message)}}
 async function uploadProfilePhoto(input){const file=input.files?.[0];if(!file||!currentPlayer||!currentUser)return;if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)){message('photoMessage','Please choose a JPG, PNG, WEBP or GIF image.');input.value='';return}if(file.size>5*1024*1024){message('photoMessage','That image is larger than 5 MB. Please choose a smaller photo.');input.value='';return}message('photoMessage','Uploading photo...');try{const ext=({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[file.type],path=`${currentUser.id}/${Date.now()}.${ext}`;const {error:upErr}=await db.storage.from('player-avatars').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});if(upErr)throw upErr;const {data:{publicUrl}}=db.storage.from('player-avatars').getPublicUrl(path);const {error:dbErr}=await db.rpc('update_my_player_avatar',{p_avatar_url:publicUrl});if(dbErr)throw dbErr;currentPlayer={...currentPlayer,avatar_url:publicUrl};const i=allPlayers.findIndex(p=>p.id===currentPlayer.id);if(i>=0)allPlayers[i]={...allPlayers[i],avatar_url:publicUrl};players=allPlayers.filter(p=>p.is_active!==false);renderOwnPhotoEditor();renderOverview();renderPlayerLeaderboard();message('photoMessage','Profile photo updated!')}catch(e){message('photoMessage','Could not upload photo: '+e.message)}}
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function seasonName(s){return s.name||s.title||s.season_name||s.label||'Season'}
 function commanderName(id){return commanders.find(c=>c.id===id)?.name||'Unknown commander'}
-@@ -435,24 +435,32 @@ <h3>Player records</h3><div id="managePlayerRows"></div>
-const id=document.getElementById('editGameId').value,g=games.find(x=>x.id===id);if(!g)return;
-const winner=document.getElementById('editWinner').value,season=document.getElementById('editSeason').value,date=document.getElementById('editPlayedAt').value;
-if(!winner||!season||!date){message('editGameMessage','Please choose a winner, season and date.');return}
- const participantsLocked=document.getElementById('editGamePanel').dataset.lockParticipants==='true';
-let entries=[];
- if(document.getElementById('editGamePanel').dataset.lockParticipants!=='true'){
- if(!participantsLocked){
-entries=[...document.querySelectorAll('#editParticipants .edit-player')].map((el,i)=>({player_id:el.value,commander:document.querySelectorAll('#editParticipants .edit-commander')[i]?.value.trim()||''}));
-if(entries.length<2||entries.some(x=>!x.player_id||!x.commander)){message('editGameMessage','Add at least two players and a commander for each.');return}
-if(new Set(entries.map(x=>x.player_id)).size!==entries.length){message('editGameMessage','Each player can only appear once in a game.');return}
-if(!entries.some(x=>x.player_id===winner)){message('editGameMessage','The winner must be one of the players in this game.');return}
+function playerName(id){return allPlayers.find(p=>p.id===id)?.display_name||'Unknown player'}
+function showLogin(){document.getElementById('loginFields').classList.remove('hidden');document.getElementById('registerFields').classList.add('hidden');document.getElementById('resetPasswordFields').classList.add('hidden');message('loginMessage','')}
+function showRegister(){document.getElementById('loginFields').classList.add('hidden');document.getElementById('registerFields').classList.remove('hidden');document.getElementById('resetPasswordFields').classList.add('hidden');message('loginMessage','')}
+async function sendPasswordReset(){
+ const email=document.getElementById('email').value.trim();
+ if(!email){message('loginMessage','Enter your account email address above first, then select Forgot password again.');document.getElementById('email').focus();return}
+ message('loginMessage','Sending password reset email...');
+ const redirectTo=window.location.origin+window.location.pathname;
+ const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo});
+ if(error){message('loginMessage','Could not send reset email: '+error.message);return}
+ message('loginMessage','Password reset email sent. Check your inbox and follow the link to choose a new password. If it does not arrive, check your spam folder.');
 }
-const btn=document.querySelector('#editGamePanel .inline-actions button');btn.disabled=true;message('editGameMessage','Saving corrections...');
-try{
-  const updates={session_name:document.getElementById('editSession').value.trim()||null,played_at:new Date(date+'T12:00:00').toISOString(),season_id:season,winner_player_id:winner,status:'completed'};
-  const {error:ge}=await db.from('games').update(updates).eq('id',id);if(ge)throw ge;
-  if(document.getElementById('editGamePanel').dataset.lockParticipants!=='true'){
+async function saveNewPassword(){
+ const password=document.getElementById('newPassword').value,confirmPassword=document.getElementById('confirmNewPassword').value;
+ if(password.length<6){message('loginMessage','Your new password must be at least 6 characters.');return}
+ if(password!==confirmPassword){message('loginMessage','The passwords do not match.');return}
+ message('loginMessage','Updating your password...');
+ const {error}=await db.auth.updateUser({password});
+ if(error){message('loginMessage','Could not update password: '+error.message);return}
+ document.getElementById('newPassword').value='';document.getElementById('confirmNewPassword').value='';
+ await db.auth.signOut();
+ showLogin();message('loginMessage','Your password has been changed successfully. You can now sign in with your new password.');
+}
+async function signIn(){
+ const email=document.getElementById('email').value.trim(),password=document.getElementById('password').value;
+ if(!email||!password){message('loginMessage','Please enter your email and password.');return}
+ message('loginMessage','Signing in...');
+ const {error}=await db.auth.signInWithPassword({email,password});
+ if(error){message('loginMessage',error.message);return}
+ await start();
+}
+async function registerAccount(){
+ const display_name=document.getElementById('regName').value.trim(),email=document.getElementById('regEmail').value.trim(),password=document.getElementById('regPassword').value;
+ if(!display_name||!email||password.length<6){message('loginMessage','Enter your name, a valid email and a password of at least 6 characters.');return}
+ message('loginMessage','Creating your account...');
+ const {data,error}=await db.auth.signUp({email,password,options:{data:{display_name}}});
+ if(error){message('loginMessage',error.message);return}
+ if(data.session){await start()}else{message('loginMessage','Registration received. Check your email if confirmation is enabled. Your account will need organiser approval before you can access player features.');showLogin()}
+}
+async function signOut(){
+ await db.auth.signOut();
+ currentUser=null;currentProfile=null;currentPlayer=null;isOrganiser=false;
+ document.getElementById('app').classList.add('hidden');document.getElementById('pendingScreen').classList.add('hidden');document.getElementById('headerActions').classList.add('hidden');document.getElementById('login').classList.remove('hidden');showLogin();
+ document.getElementById('password').value='';
+}
+async function start(){
+ const {data:{user},error:userError}=await db.auth.getUser();
+ if(userError||!user){message('loginMessage','Could not retrieve your login details. Please sign in again.');return}
+ currentUser=user;
+ const {data:profile,error:profileError}=await db.from('profiles').select('user_id,display_name,role,approval_status').eq('user_id',user.id).maybeSingle();
+ if(profileError||!profile){message('loginMessage','Profile lookup error: '+(profileError?.message||'No profile found.'));return}
+ currentProfile=profile;isOrganiser=profile.role==='organiser';
+ if(profile.approval_status!=='approved'){
+  document.getElementById('login').classList.add('hidden');document.getElementById('pendingScreen').classList.remove('hidden');
+  message('pendingMessage',profile.approval_status==='rejected'?'Your registration has not been approved. Please contact the organiser.':'Your registration is awaiting organiser approval.');
+  return;
+ }
+ const {data:linked,error:linkError}=await db.from('players').select('*').eq('linked_user_id',user.id).maybeSingle();
+ if(linkError){message('loginMessage','Could not check player link: '+linkError.message);return}
+ currentPlayer=linked||null;
+ if(!isOrganiser&&(!linked||!linked.is_active)){
+  document.getElementById('login').classList.add('hidden');document.getElementById('pendingScreen').classList.remove('hidden');
+  message('pendingMessage','Your account is approved, but the organiser still needs to link it to an active player record. You can log out and return later.');
+  return;
+ }
+ document.getElementById('login').classList.add('hidden');document.getElementById('pendingScreen').classList.add('hidden');document.getElementById('app').classList.remove('hidden');document.getElementById('headerActions').classList.remove('hidden');
+ document.getElementById('signedInAs').textContent=(profile.display_name||user.email)+(isOrganiser?' · Organiser':' · Player');
+ document.getElementById('welcome').textContent='Signed in as '+(profile.display_name||user.email)+(isOrganiser?' · Organiser':' · Player');
+ document.getElementById('recordNav').classList.toggle('hidden',!isOrganiser);document.getElementById('recordQuick').classList.toggle('hidden',!isOrganiser);document.getElementById('manageNav').classList.toggle('hidden',!isOrganiser);
+ await loadData();
+}
+async function loadData(){
+ const [p,s,g,gp,c]=await Promise.all([
+  db.from('players').select('*').order('display_name'),
+  db.from('seasons').select('*'),
+  db.from('games').select('*').eq('status','completed').order('played_at',{ascending:false}),
+  db.from('game_players').select('*'),
+  db.from('commanders').select('*')
+ ]);
+ const err=p.error||s.error||g.error||gp.error||c.error;
+ if(err){alert('Could not load league data: '+err.message);return}
+ allPlayers=p.data||[];players=allPlayers.filter(x=>x.is_active!==false);seasons=s.data||[];games=g.data||[];gamePlayers=gp.data||[];commanders=c.data||[];
+ const active=seasons.find(x=>x.is_active===true);seasonId=active?.id||seasons[0]?.id||null;
+ document.getElementById('playerCount').textContent=players.length;document.getElementById('gameCount').textContent=games.length;document.getElementById('winCount').textContent=games.length;
+ populateSeasonSelectors();populateVoteSeason();populateRecordPlayers();renderOwnPhotoEditor();renderPlayerLeaderboard();renderCommanderStats();renderHistory();renderOverview();renderHallOfFame();renderAchievements();renderWallOfShame();
+ if(isOrganiser)loadManagePlayers();
+ await loadVoting();
+}
+function populateSeasonSelectors(){
+ ['playerSeason','deckSeason','historySeason'].forEach(id=>{
+  const el=document.getElementById(id),old=el.value;
+  el.innerHTML='<option value="all">All seasons</option>'+seasons.map(s=>`<option value="${s.id}">${escapeHtml(seasonName(s))}</option>`).join('');
+  el.value=[...el.options].some(o=>o.value===old)?old:(seasonId||'all');
+ });
+}
+function getSelectedSeason(id){const v=document.getElementById(id).value;return v==='all'?null:v}
+function populateVoteSeason(){const el=document.getElementById('voteSeason');if(!el)return;const old=el.value;el.innerHTML='<option value="all">All seasons</option>'+seasons.map(s=>`<option value="${s.id}">${escapeHtml(seasonName(s))}</option>`).join('');el.value=[...el.options].some(o=>o.value===old)?old:'all'}
+function filteredGames(season){return season?games.filter(g=>g.season_id===season):games}
+function gameParticipants(list){const ids=new Set(list.map(g=>g.id));return gamePlayers.filter(r=>ids.has(r.game_id))}
+function show(id){
+ document.querySelectorAll('#app > section.card').forEach(s=>s.classList.add('hidden'));
+ const target=document.getElementById(id);if(target)target.classList.remove('hidden');
+ if(id==='leaderboard')renderPlayerLeaderboard();if(id==='decks'){document.getElementById('commanderMatchupDetails').classList.add('hidden');renderCommanderStats()}
+ if(id==='history')renderHistory();if(id==='overview')renderOverview();if(id==='hallOfFame')renderHallOfFame();if(id==='achievements')renderAchievements();if(id==='wallOfShame')renderWallOfShame();if(id==='votes')loadVoting();if(id==='manage'&&isOrganiser)loadManagePlayers();
+}
+function populateRecordPlayers(){if(isOrganiser&&document.getElementById('participants').children.length===0)addParticipant()}
+function addParticipant(){
+ const wrap=document.getElementById('participants'),div=document.createElement('div');div.className='player';
+ const select=document.createElement('select');select.className='playerSelect';select.innerHTML='<option value="">Choose player</option>'+players.map(p=>`<option value="${p.id}">${escapeHtml(p.display_name)}</option>`).join('');
+ const commander=document.createElement('input');commander.className='commanderInput';commander.placeholder='Commander played';
+ div.append(select,commander);wrap.append(div);updateWinnerOptions();select.addEventListener('change',updateWinnerOptions);
+}
+function updateWinnerOptions(){
+ const selected=[...document.querySelectorAll('.playerSelect')].filter(x=>x.value),winner=document.getElementById('winner'),old=winner.value;
+ winner.innerHTML='<option value="">Choose winner</option>'+selected.map(x=>`<option value="${x.value}">${escapeHtml(playerName(x.value))}</option>`).join('');
+ if(selected.some(x=>x.value===old))winner.value=old;
+}
+async function saveGame(){
+ const entries=[...document.querySelectorAll('#participants .player')].map(r=>({player_id:r.querySelector('.playerSelect').value,commander:r.querySelector('.commanderInput').value.trim()}));
+ if(entries.length<2||entries.some(x=>!x.player_id||!x.commander)){message('gameMessage','Add at least two players and a commander for each.');return}
+ if(new Set(entries.map(x=>x.player_id)).size!==entries.length){message('gameMessage','Each player can only appear once in a game.');return}
+ const winner=document.getElementById('winner').value;if(!winner){message('gameMessage','Choose the winner.');return}
+ if(!seasonId){message('gameMessage','No active season found. Please create a season first.');return}
+ const button=document.getElementById('saveButton');button.disabled=true;message('gameMessage','Saving game...');
+ try{
+  const {data:game,error:ge}=await db.from('games').insert({season_id:seasonId,session_name:document.getElementById('session').value.trim()||null,status:'draft'}).select('id').single();if(ge)throw ge;
+  for(const e of entries){const {error}=await db.from('commanders').upsert({name:e.commander},{onConflict:'name',ignoreDuplicates:true});if(error)throw error}
+  const names=[...new Set(entries.map(x=>x.commander))],{data:cd,error:ce}=await db.from('commanders').select('id,name').in('name',names);if(ce)throw ce;
+  const participants=entries.map(e=>({game_id:game.id,player_id:e.player_id,commander_id:cd.find(c=>c.name===e.commander)?.id}));
+  if(participants.some(x=>!x.commander_id))throw new Error('Could not find one of the selected commanders.');
+  const {error:pe}=await db.from('game_players').insert(participants);if(pe)throw pe;
+  const {error:fe}=await db.from('games').update({winner_player_id:winner,status:'completed'}).eq('id',game.id);if(fe)throw fe;
+  message('gameMessage','Game saved successfully!');document.getElementById('participants').innerHTML='';document.getElementById('session').value='';document.getElementById('winner').innerHTML='<option value="">Choose winner</option>';addParticipant();await loadData();
+ }catch(e){message('gameMessage','Could not save: '+e.message)}finally{button.disabled=false}
+}
+function playerStats(season){
+ const list=filteredGames(season),rows=gameParticipants(list);
+ return players.map(p=>{const played=rows.filter(r=>r.player_id===p.id),wins=list.filter(g=>g.winner_player_id===p.id).length,counts={};
+ played.forEach(r=>{if(r.commander_id)counts[r.commander_id]=(counts[r.commander_id]||0)+1});
+ const most=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0]?.[0];
+ return {...p,played:played.length,wins,rate:played.length?wins/played.length*100:0,mostPlayed:most?commanderName(most):'Not recorded'};
+ }).sort((a,b)=>b.wins-a.wins||b.rate-a.rate);
+}
+function renderPlayerLeaderboard(){
+ const res=playerStats(getSelectedSeason('playerSeason'));
+ document.getElementById('leaderRows').innerHTML=res.map((p,i)=>`<div class="player"><div class="leader-line">${avatarMarkup(p)}<div><button class="click-name" onclick="openPlayerProfile('${p.id}')"><strong>#${i+1} ${escapeHtml(p.display_name)}</strong></button><br><small>${p.wins} wins · ${p.played} games · <span class="percentage">${p.rate.toFixed(1)}%</span> win rate</small><br><small>Most played: ${escapeHtml(p.mostPlayed)}</small></div></div></div>`).join('')||'<p>No player statistics available yet.</p>';
+}
+function playerAllTimeSummary(id){
+ const rows=gamePlayers.filter(r=>r.player_id===id),played=games.filter(g=>rows.some(r=>r.game_id===g.id)).sort((a,b)=>new Date(a.played_at||0)-new Date(b.played_at||0));
+ const wins=played.filter(g=>g.winner_player_id===id).length;let streak=0,best=0,losses=0,lossStreak=0;
+ played.forEach(g=>{if(g.winner_player_id===id){streak++;best=Math.max(best,streak);lossStreak=0}else{streak=0;losses++;lossStreak++}});
+ const commanderCounts={};rows.forEach(r=>{if(r.commander_id)commanderCounts[r.commander_id]=(commanderCounts[r.commander_id]||0)+1});
+ const most=Object.entries(commanderCounts).sort((a,b)=>b[1]-a[1])[0];
+ return {id,played:played.length,wins,losses,rate:played.length?wins/played.length*100:0,bestStreak:best,currentWinStreak:streak,currentLosingStreak:lossStreak,mostPlayed:most?commanderName(most[0]):'Not recorded',mostPlayedCount:most?.[1]||0};
+}
+function achievementsForPlayer(id){
+ const st=playerAllTimeSummary(id),earned=[];
+ const defs=[
+  ['First Blood','Win your first league game.','⚔','bronze',st.wins>=1],
+  ['Hat Trick','Win three games in a row.','🔥','silver',st.bestStreak>=3],
+  ['Untouchable','Win 10 games in a row.','👑','mythic',st.bestStreak>=10],
+  ['Veteran','Play 25 league games.','🛡','silver',st.played>=25],
+  ['Centurion','Play 100 league games.','💯','gold',st.played>=100],
+  ['Crowd Favourite','Receive 25 Salt ratings.','🌶','bronze',(voteTotals[id]?.count||0)>=25],
+  ['Pod Fool','Receive a Fool of the Pod award.','🤡','bronze',(foolTotals[id]||0)>=1],
+  ['Seasoned Menace','Win 25 league games.','🏆','gold',st.wins>=25]
+ ];
+ return defs.map(d=>({name:d[0],description:d[1],icon:d[2],rarity:d[3],earned:!!d[4]}));
+}
+function achievementCard(a,p){return `<div class="tcg-card ${a.rarity} ${a.earned?'':'locked'}"><div class="tcg-inner"><div class="tcg-title"><span>${escapeHtml(a.name)}</span><span>✦</span></div><div class="tcg-art">${a.icon}</div><div class="tcg-type">${a.earned?'Achievement unlocked':'Achievement locked'}</div><div class="tcg-text">${escapeHtml(a.description)}${p?`<br><br><strong>${escapeHtml(p)}</strong>`:''}</div><div class="tcg-power">${a.earned?'UNLOCKED':'LOCKED'}</div></div></div>`}
+function renderAchievements(){
+ const earned=[];allPlayers.filter(p=>p.is_active!==false).forEach(p=>achievementsForPlayer(p.id).filter(a=>a.earned).forEach(a=>earned.push({...a,player:p.display_name})));
+ const total=allPlayers.filter(p=>p.is_active!==false).length;
+ document.getElementById('achievementContent').innerHTML=`<div class="notice">${earned.length} achievements unlocked across ${total} active players. Untouchable requires 10 consecutive wins in games the player participated in.</div>`+allPlayers.filter(p=>p.is_active!==false).map(p=>{const a=achievementsForPlayer(p.id),count=a.filter(x=>x.earned).length;return `<div class="tcg-section"><h3>${escapeHtml(p.display_name)} <span class="badge">${count}/${a.length} unlocked</span></h3><div class="tcg-grid">${a.map(x=>achievementCard(x)).join('')}</div></div>`}).join('')||'<p>No active player records yet.</p>';
+}
+function renderHallOfFame(){
+ const summaries=allPlayers.filter(p=>p.is_active!==false).map(p=>({...p,...playerAllTimeSummary(p.id)}));
+ const byWins=[...summaries].filter(p=>p.played).sort((a,b)=>b.wins-a.wins||b.rate-a.rate);
+ const byRate=[...summaries].filter(p=>p.played>=5).sort((a,b)=>b.rate-a.rate||b.wins-a.wins);
+ const byGames=[...summaries].sort((a,b)=>b.played-a.played);
+ const byStreak=[...summaries].sort((a,b)=>b.bestStreak-a.bestStreak);
+ const bestCommander={};gamePlayers.forEach(r=>{if(!r.commander_id)return;const g=games.find(x=>x.id===r.game_id);if(!g)return;bestCommander[r.commander_id]??={name:commanderName(r.commander_id),games:0,wins:0};bestCommander[r.commander_id].games++;if(g.winner_player_id===r.player_id)bestCommander[r.commander_id].wins++});
+ const commanderLeaders=Object.values(bestCommander).filter(c=>c.games>=3).map(c=>({...c,rate:c.wins/c.games*100})).sort((a,b)=>b.rate-a.rate||b.games-a.games).slice(0,5);
+ const rank=(arr,key,label,fmt)=>`<div class="card"><h3>${label}</h3>${arr.slice(0,5).map((p,i)=>`<div class="player"><strong>${i===0?'👑 ':''}#${i+1} ${escapeHtml(p.display_name)}</strong><br><small>${fmt(p)}</small></div>`).join('')||'<p class="muted">No records yet.</p>'}</div>`;
+ document.getElementById('hallOfFameContent').innerHTML=`<div class="tcg-grid"><div class="tcg-card gold"><div class="tcg-inner"><div class="tcg-title">League Champion</div><div class="tcg-art">🏆</div><div class="tcg-type">Most all-time wins</div><div class="tcg-text">${byWins[0]?escapeHtml(byWins[0].display_name)+' leads with '+byWins[0].wins+' wins.':'Awaiting the first champion.'}</div><div class="tcg-power">${byWins[0]?.wins||0} W</div></div></div><div class="tcg-card silver"><div class="tcg-inner"><div class="tcg-title">Win Rate Royalty</div><div class="tcg-art">⚔️</div><div class="tcg-type">Minimum five games</div><div class="tcg-text">${byRate[0]?escapeHtml(byRate[0].display_name)+' · '+byRate[0].rate.toFixed(1)+'% win rate.':'Five games needed to qualify.'}</div><div class="tcg-power">${byRate[0]?byRate[0].rate.toFixed(1)+'%':'—'}</div></div></div><div class="tcg-card mythic"><div class="tcg-inner"><div class="tcg-title">Untouchable Streak</div><div class="tcg-art">👑</div><div class="tcg-type">Longest consecutive wins</div><div class="tcg-text">${byStreak[0]&&byStreak[0].bestStreak?escapeHtml(byStreak[0].display_name)+' holds the record.':'No winning streak recorded yet.'}</div><div class="tcg-power">${byStreak[0]?.bestStreak||0}</div></div></div></div><div class="form-grid">${rank(byWins,'wins','Most league wins',p=>`${p.wins} wins · ${p.played} games`)}${rank(byRate,'rate','Best win percentage (5+ games)',p=>`${p.rate.toFixed(1)}% · ${p.wins} wins`)}${rank(byGames,'played','Most games played',p=>`${p.played} games played`)}${rank(byStreak,'bestStreak','Longest winning streak',p=>`${p.bestStreak} consecutive wins`)}</div><div class="card"><h3>Top commander win rates (3+ games)</h3>${commanderLeaders.map((c,i)=>`<div class="player"><strong>#${i+1} ${escapeHtml(c.name)}</strong><br><small>${c.rate.toFixed(1)}% · ${c.wins}/${c.games} wins</small></div>`).join('')||'<p class="muted">Not enough commander games recorded yet.</p>'}</div>`;
+}
+function renderWallOfShame(){
+ const summaries=allPlayers.filter(p=>p.is_active!==false).map(p=>({...p,...playerAllTimeSummary(p.id)}));
+ const mostLosses=[...summaries].filter(p=>p.played).sort((a,b)=>b.losses-a.losses||b.played-a.played);
+ const lowestRate=[...summaries].filter(p=>p.played>=5).sort((a,b)=>a.rate-b.rate||b.played-a.played);
+ const longestDrought=[...summaries].sort((a,b)=>b.currentLosingStreak-a.currentLosingStreak||b.losses-a.losses);
+ const mostFool=[...summaries].sort((a,b)=>(foolTotals[b.id]||0)-(foolTotals[a.id]||0));
+ const mostSalt=[...summaries].filter(p=>voteTotals[p.id]?.count).sort((a,b)=>(voteTotals[b.id].sum/voteTotals[b.id].count)-(voteTotals[a.id].sum/voteTotals[a.id].count));
+ const panel=(title,arr,fn,empty)=>`<div class="card"><h3>${title}</h3>${arr[0]?`<strong>${escapeHtml(arr[0].display_name)}</strong><br><small>${fn(arr[0])}</small>`:`<p class="muted">${empty}</p>`}</div>`;
+ document.getElementById('wallOfShameContent').innerHTML=`<div class="tcg-grid"><div class="tcg-card bronze"><div class="tcg-inner"><div class="tcg-title">Defeat Collector</div><div class="tcg-art">💀</div><div class="tcg-type">Most all-time losses</div><div class="tcg-text">${mostLosses[0]?escapeHtml(mostLosses[0].display_name)+' has collected '+mostLosses[0].losses+' losses.':'No defeats yet.'}</div><div class="tcg-power">${mostLosses[0]?.losses||0}</div></div></div><div class="tcg-card mythic"><div class="tcg-inner"><div class="tcg-title">Fool's Crown</div><div class="tcg-art">🤡</div><div class="tcg-type">Most Fool of the Pod awards</div><div class="tcg-text">${mostFool[0]&&(foolTotals[mostFool[0].id]||0)>0?escapeHtml(mostFool[0].display_name)+' has received '+foolTotals[mostFool[0].id]+' awards.':'No Fool awards yet.'}</div><div class="tcg-power">${mostFool[0]?foolTotals[mostFool[0].id]||0:0}</div></div></div></div><div class="form-grid">${panel('Lowest win percentage (5+ games)',lowestRate,p=>`${p.rate.toFixed(1)}% win rate · ${p.played} games`,'Five games required.')}${panel('Most losses',mostLosses,p=>`${p.losses} losses · ${p.played} games`,'No games recorded.')}${panel('Longest current winless run',longestDrought,p=>`${p.currentLosingStreak+' consecutive losses without a win'}`,'No games recorded.')}${panel('Highest average Salt rating',mostSalt,p=>`${(voteTotals[p.id].sum/voteTotals[p.id].count).toFixed(2)}/10 · ${voteTotals[p.id].count} ratings`,'No Salt ratings submitted.')}</div><div class="card"><h3>Most Fool of the Pod awards</h3>${mostFool.filter(p=>(foolTotals[p.id]||0)>0).slice(0,5).map((p,i)=>`<div class="player">#${i+1} <strong>${escapeHtml(p.display_name)}</strong><br><small>${foolTotals[p.id]} award(s)</small></div>`).join('')||'<p class="muted">No Fool awards yet.</p>'}</div>`;
+}
+function openPlayerProfile(id){
+ const p=allPlayers.find(x=>x.id===id);if(!p)return;const st=playerAllTimeSummary(id),salt=voteTotals[id],foolAwards=foolTotals[id]||0;
+ const rows=gamePlayers.filter(r=>r.player_id===id),played=games.filter(g=>rows.some(r=>r.game_id===g.id)).sort((a,b)=>new Date(b.played_at||0)-new Date(a.played_at||0));
+ const counts={};rows.forEach(r=>{if(r.commander_id)counts[r.commander_id]=(counts[r.commander_id]||0)+1});
+ const perf=Object.entries(counts).map(([cid,count])=>{const cg=played.filter(g=>rows.some(r=>r.game_id===g.id&&r.player_id===id&&r.commander_id===cid)),cw=cg.filter(g=>g.winner_player_id===id).length;return{name:commanderName(cid),games:count,wins:cw,rate:count?cw/count*100:0}}).sort((a,b)=>b.rate-a.rate);
+ const earned=achievementsForPlayer(id).filter(a=>a.earned),hist=played.map(g=>{const own=rows.find(r=>r.game_id===g.id&&r.player_id===id);return{g,commander:commanderName(own?.commander_id),won:g.winner_player_id===id}});
+ document.getElementById('playerProfileContent').innerHTML=`<div class="tcg-card gold"><div class="tcg-inner"><div class="tcg-title"><span>${escapeHtml(p.display_name)}</span><span>✦ COMMANDER LEAGUE</span></div><div class="profile-hero"><div class="profile-emblem" style="border-radius:50%;min-height:118px;height:118px;width:118px;overflow:hidden;padding:0">${p.avatar_url?`<img src="${escapeHtml(p.avatar_url)}" alt="Profile photo" style="width:100%;height:100%;object-fit:cover">`:'⚔️'}</div><div><div class="tcg-type">Legendary Player</div><h2 style="color:#30271f;margin:8px 0">${escapeHtml(p.display_name)}</h2><p class="tcg-text">${earned.length} achievements unlocked · ${st.bestStreak} game winning streak record</p><span class="record-chip">${st.wins} wins</span><span class="record-chip">${st.rate.toFixed(1)}% win rate</span></div></div><div class="tcg-type">Player statistics</div><div class="profile-stat"><div><strong>${st.played}</strong><small>Games</small></div><div><strong>${st.wins}</strong><small>Wins</small></div><div><strong>${st.rate.toFixed(1)}%</strong><small>Win rate</small></div></div><div class="profile-stat"><div><strong>${salt&&salt.count?(salt.sum/salt.count).toFixed(2):'—'}</strong><small>Average salt / 10</small></div><div><strong>${foolAwards}</strong><small>Fool awards</small></div><div><strong>${st.bestStreak}</strong><small>Best win streak</small></div></div><div class="tcg-power">${st.wins} / ${st.played}</div></div></div><h3>Achievement cards</h3><div class="tcg-grid">${achievementsForPlayer(id).map(a=>achievementCard(a)).join('')}</div><h3>Commander performance</h3>${perf.length?`<div class="table-wrap"><table><thead><tr><th>Commander</th><th>Games</th><th>Wins</th><th>Win %</th></tr></thead><tbody>${perf.map(c=>`<tr><td>${escapeHtml(c.name)}</td><td>${c.games}</td><td>${c.wins}</td><td class="percentage">${c.rate.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No commander data recorded.</p>'}<h3>Game history</h3>${hist.map(h=>`<div class="player"><strong>${h.won?'🏆 Win':'Game played'}</strong><br><small>${escapeHtml(h.g.session_name||'Commander game')} · ${h.g.played_at?new Date(h.g.played_at).toLocaleDateString():'Date unavailable'}</small><br><small>Commander: ${escapeHtml(h.commander)}</small></div>`).join('')||'<p>No games recorded.</p>'}`;
+ show('playerProfile');
+}
+function renderCommanderStats(){
+ const list=filteredGames(getSelectedSeason('deckSeason')),rows=gameParticipants(list),stats={};
+ rows.forEach(r=>{if(!r.commander_id)return;stats[r.commander_id]??={played:0,wins:0};stats[r.commander_id].played++;const g=list.find(x=>x.id===r.game_id);if(g?.winner_player_id===r.player_id)stats[r.commander_id].wins++});
+ const res=Object.entries(stats).map(([id,s])=>({id,name:commanderName(id),played:s.played,wins:s.wins,rate:s.played?s.wins/s.played*100:0})).sort((a,b)=>b.rate-a.rate||b.played-a.played);
+ document.getElementById('commanderMatchupDetails').classList.add('hidden');
+ document.getElementById('deckRows').innerHTML='<h3>Best performing commanders</h3>'+res.map((d,i)=>`<div class="player"><button class="click-name" onclick="openCommanderMatchups('${d.id}')"><strong>#${i+1} ${escapeHtml(d.name)}</strong></button><br><small>${d.wins} wins · ${d.played} games · <span class="percentage">${d.rate.toFixed(1)}%</span> win rate</small><br><small>Click commander to view matchups ↓</small></div>`).join('')+'<h3>Most popular commanders</h3>'+[...res].sort((a,b)=>b.played-a.played).map((d,i)=>`<div class="player"><strong>#${i+1} ${escapeHtml(d.name)}</strong><br><small>${d.played} games played</small></div>`).join('')||'<p>No commander statistics available yet.</p>';
+}
+function openCommanderMatchups(id){
+ const list=filteredGames(getSelectedSeason('deckSeason')),rows=gameParticipants(list),results={};
+ list.forEach(g=>{const gr=rows.filter(r=>r.game_id===g.id),selected=gr.filter(r=>r.commander_id===id);if(!selected.length)return;
+ const opponents=[...new Set(gr.filter(r=>r.commander_id&&r.commander_id!==id).map(r=>r.commander_id))],winner=gr.find(r=>r.player_id===g.winner_player_id);
+ opponents.forEach(oid=>{results[oid]??={name:commanderName(oid),games:0,wins:0};results[oid].games++;if(winner?.commander_id===id)results[oid].wins++});
+ });
+ const ms=Object.values(results).map(m=>({...m,rate:m.wins/m.games*100})).sort((a,b)=>b.rate-a.rate||b.games-a.games),el=document.getElementById('commanderMatchupDetails');el.classList.remove('hidden');
+ el.innerHTML=`<h3>${escapeHtml(commanderName(id))} matchups</h3><p class="muted">Each opposing commander is counted once per game where both appeared.</p>${ms.length?`<div class="table-wrap"><table><thead><tr><th>Commander</th><th>Games</th><th>Wins</th><th>Win %</th></tr></thead><tbody>${ms.map(m=>`<tr><td>${escapeHtml(m.name)}</td><td>${m.games}</td><td>${m.wins}</td><td class="percentage">${m.rate.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`:'<p>No matchup data available yet.</p>'}`;
+ el.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function renderHistory(){
+ const list=filteredGames(getSelectedSeason('historySeason')),rows=gameParticipants(list);
+ document.getElementById('historyRows').innerHTML=list.map(g=>{const ps=rows.filter(r=>r.game_id===g.id);return`<div class="player"><strong>🏆 ${escapeHtml(playerName(g.winner_player_id))}</strong><br><small>${escapeHtml(g.session_name||'Commander game')} · ${g.played_at?new Date(g.played_at).toLocaleDateString():'Date unavailable'}</small><br><small>${ps.map(r=>`${escapeHtml(playerName(r.player_id))} (${escapeHtml(commanderName(r.commander_id))})`).join(' · ')}</small>${voteResultsByGame[g.id]?.submissions?`<br><small class="muted">Anonymous votes submitted: ${voteResultsByGame[g.id].submissions}</small>`:''}${isOrganiser?`<br><button class="secondary history-edit" onclick="openEditGame('${g.id}')">✏️ Edit game</button>`:''}</div>`}).join('')||'<p>No games recorded yet.</p>';
+}
+function closeEditGame(){document.getElementById('editGamePanel').classList.add('hidden')}
+function editParticipantRow(playerId='',commanderId=''){
+ const wrap=document.getElementById('editParticipants'),row=document.createElement('div');row.className='player form-grid';
+ const player=document.createElement('select');player.className='edit-player';player.innerHTML='<option value="">Choose player</option>'+players.map(p=>`<option value="${p.id}">${escapeHtml(p.display_name)}</option>`).join('');player.value=playerId;
+ const commander=document.createElement('input');commander.className='edit-commander';commander.placeholder='Commander played';commander.value=commanderId?commanderName(commanderId):'';
+ row.append(player,commander);wrap.append(row);
+}
+async function openEditGame(id){
+ if(!isOrganiser)return;
+ const g=games.find(x=>x.id===id);if(!g)return;
+ const panel=document.getElementById('editGamePanel'),rows=gamePlayers.filter(r=>r.game_id===id);
+ document.getElementById('editGameId').value=id;document.getElementById('editSession').value=g.session_name||'';
+ const d=g.played_at?new Date(g.played_at):new Date();document.getElementById('editPlayedAt').value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+ document.getElementById('editSeason').innerHTML=seasons.map(x=>`<option value="${x.id}">${escapeHtml(seasonName(x))}</option>`).join('');document.getElementById('editSeason').value=g.season_id||'';
+ const winnerChoices=allPlayers.filter(x=>!rows.length||rows.some(r=>r.player_id===x.id));document.getElementById('editWinner').innerHTML='<option value="">Choose winner</option>'+winnerChoices.map(x=>`<option value="${x.id}">${escapeHtml(x.display_name)}</option>`).join('');document.getElementById('editWinner').value=g.winner_player_id||'';
+ const {data:voteData,error:voteError}=await db.rpc('get_game_vote_results',{p_game_id:id});
+ const votesSubmitted=!voteError&&Number(voteData?.submissions||0)>0;
+ document.getElementById('editParticipants').innerHTML='<h3>Players and commanders</h3>';
+ if(votesSubmitted){document.getElementById('editVoteWarning').textContent='Votes have already been submitted for this game, so its player list and commanders are locked to protect the anonymous voting results. You can still correct the date, session name, season and winner.';document.getElementById('editParticipants').innerHTML+='<p class="muted">'+rows.map(r=>`${escapeHtml(playerName(r.player_id))} — ${escapeHtml(commanderName(r.commander_id))}`).join('<br>')+'</p>';}
+ else{document.getElementById('editVoteWarning').textContent='You can change the players and commanders. At least two different players must be included.';rows.forEach(r=>editParticipantRow(r.player_id,r.commander_id));document.getElementById('editParticipants').insertAdjacentHTML('beforeend','<button type="button" class="secondary" onclick="editParticipantRow()">＋ Add player</button>');}
+ message('editGameMessage','');panel.classList.remove('hidden');panel.scrollIntoView({behavior:'smooth',block:'start'});
+ panel.dataset.lockParticipants=votesSubmitted?'true':'false';
+}
+async function saveEditedGame(){
+ if(!isOrganiser)return;
+ const id=document.getElementById('editGameId').value,g=games.find(x=>x.id===id);if(!g)return;
+ const winner=document.getElementById('editWinner').value,season=document.getElementById('editSeason').value,date=document.getElementById('editPlayedAt').value;
+ if(!winner||!season||!date){message('editGameMessage','Please choose a winner, season and date.');return}
+ const participantsLocked=document.getElementById('editGamePanel').dataset.lockParticipants==='true';
+ let entries=[];
+ if(!participantsLocked){
+  entries=[...document.querySelectorAll('#editParticipants .edit-player')].map((el,i)=>({player_id:el.value,commander:document.querySelectorAll('#editParticipants .edit-commander')[i]?.value.trim()||''}));
+  if(entries.length<2||entries.some(x=>!x.player_id||!x.commander)){message('editGameMessage','Add at least two players and a commander for each.');return}
+  if(new Set(entries.map(x=>x.player_id)).size!==entries.length){message('editGameMessage','Each player can only appear once in a game.');return}
+  if(!entries.some(x=>x.player_id===winner)){message('editGameMessage','The winner must be one of the players in this game.');return}
+ }
+ const btn=document.querySelector('#editGamePanel .inline-actions button');btn.disabled=true;message('editGameMessage','Saving corrections...');
+ try{
   let participants=null;
   if(!participantsLocked){
-for(const e of entries){const {error}=await db.from('commanders').upsert({name:e.commander},{onConflict:'name',ignoreDuplicates:true});if(error)throw error}
-const names=[...new Set(entries.map(x=>x.commander))],{data:cd,error:ce}=await db.from('commanders').select('id,name').in('name',names);if(ce)throw ce;
-   const participants=entries.map(e=>({game_id:id,player_id:e.player_id,commander_id:cd.find(c=>c.name===e.commander)?.id}));if(participants.some(x=>!x.commander_id))throw new Error('Could not find one of the selected commanders.');
-   const {error:de}=await db.from('game_players').delete().eq('game_id',id);if(de)throw de;
-   const {error:pe}=await db.from('game_players').insert(participants);if(pe)throw pe;
+   for(const e of entries){const {error}=await db.from('commanders').upsert({name:e.commander},{onConflict:'name',ignoreDuplicates:true});if(error)throw error}
+   const names=[...new Set(entries.map(x=>x.commander))],{data:cd,error:ce}=await db.from('commanders').select('id,name').in('name',names);if(ce)throw ce;
    participants=entries.map(e=>({player_id:e.player_id,commander_id:cd.find(c=>c.name===e.commander)?.id}));
    if(participants.some(x=>!x.commander_id))throw new Error('Could not find one of the selected commanders.');
-}
+  }
   const {error}=await db.rpc('save_edited_game',{
    p_game_id:id,
    p_session_name:document.getElementById('editSession').value.trim()||null,
@@ -43,12 +461,101 @@ const names=[...new Set(entries.map(x=>x.commander))],{data:cd,error:ce}=await d
    p_participants:participants
   });
   if(error)throw error;
-closeEditGame();await loadData();message('editGameMessage','Game updated.');
-}catch(e){message('editGameMessage','Could not save changes: '+e.message)}finally{btn.disabled=false}
+  closeEditGame();await loadData();message('editGameMessage','Game updated.');
+ }catch(e){message('editGameMessage','Could not save changes: '+e.message)}finally{btn.disabled=false}
 }
-@@ -551,6 +559,3 @@ <h3>Player records</h3><div id="managePlayerRows"></div>
+function renderOverview(){const leaders=playerStats(seasonId).filter(p=>p.played>0).slice(0,5);document.getElementById('overviewLeaders').innerHTML=leaders.map((p,i)=>`<div class="player"><div class="leader-line">${avatarMarkup(p)}<div><strong>#${i+1} ${escapeHtml(p.display_name)}</strong><br><small>${p.wins} wins · ${p.rate.toFixed(1)}% win rate</small></div></div></div>`).join('')||'<p class="muted">No games recorded in this season yet.</p>'}
+async function loadVoting(){
+ if(!currentPlayer){document.getElementById('myVoteForms').innerHTML='<p class="muted">Voting is available to approved accounts linked to a player record.</p>';return}
+ const myGames=games.filter(g=>gamePlayers.some(r=>r.game_id===g.id&&r.player_id===currentPlayer.id));
+ if(!myGames.length){document.getElementById('myVoteForms').innerHTML='<p class="muted">No completed games are available for you to vote on yet.</p>';return}
+ const forms=[];
+ for(const g of myGames){
+  const participants=gamePlayers.filter(r=>r.game_id===g.id),opponents=participants.filter(r=>r.player_id!==currentPlayer.id);
+  if(!opponents.length)continue;
+  const {data:submitted,error}=await db.rpc('has_submitted_game_votes',{p_game_id:g.id});
+  const title=escapeHtml(g.session_name||'Commander game')+' · '+(g.played_at?new Date(g.played_at).toLocaleDateString():'');
+  if(error){forms.push(`<div class="notice"><strong>${title}</strong><p class="muted">Could not check voting status: ${escapeHtml(error.message)}</p></div>`);continue}
+  if(submitted){forms.push(`<div class="notice"><strong>${title}</strong><br><span class="badge">Votes submitted</span></div>`);continue}
+  forms.push(`<div class="card"><strong>${title}</strong><p class="muted"><strong>Rate each opponent's Salt Level</strong><br>How salty was each opponent during this game? Choose a rating from 0 (not salty at all) to 10 (extremely salty). Your ratings are anonymous.</p>${opponents.map(r=>`<div class="vote-row"><label>${escapeHtml(playerName(r.player_id))}</label><select class="salt-rating" data-player="${r.player_id}">${Array.from({length:11},(_,i)=>`<option value="${i}" ${i===5?'selected':''}>${i}</option>`).join('')}</select></div>`).join('')}<label>Fool of the Pod vote</label><select class="fool-target">${opponents.map(r=>`<option value="${r.player_id}">${escapeHtml(playerName(r.player_id))}</option>`).join('')}</select><button onclick="submitVotes('${g.id}',this)">Submit anonymous votes</button><p class="muted vote-message"></p></div>`);
+ }
+ document.getElementById('myVoteForms').innerHTML=forms.join('')||'<p>No eligible games to vote on.</p>';
+ await loadVoteLeaderboards();
+}
+async function submitVotes(gameId,button){
+ const card=button.closest('.card'),ratings=[...card.querySelectorAll('.salt-rating')].map(s=>({player_id:s.dataset.player,rating:Number(s.value)})),fool=card.querySelector('.fool-target').value,msg=card.querySelector('.vote-message');
+ button.disabled=true;msg.textContent='Submitting...';
+ const {error}=await db.rpc('submit_game_votes',{p_game_id:gameId,p_ratings:ratings,p_fool_target_player_id:fool});
+ if(error){msg.textContent=error.message.includes('duplicate')||error.message.includes('unique')?'You have already submitted votes for this game.':error.message;button.disabled=false;return}
+ msg.textContent='Your votes have been submitted anonymously.';await loadVoting();
+}
+async function loadVoteLeaderboards(){
+ const totals={},fools={},season=getSelectedSeason('voteSeason');
+ voteTotals={};foolTotals={};
+ for(const g of games){
+  const {data,error}=await db.rpc('get_game_vote_results',{p_game_id:g.id});if(error||!data)continue;voteResultsByGame[g.id]=data;
+  (data.salt||[]).forEach(x=>{voteTotals[x.player_id]??={sum:0,count:0};voteTotals[x.player_id].sum+=Number(x.average)*Number(x.count);voteTotals[x.player_id].count+=Number(x.count)});
+  const votes=data.fool||[];
+  if(votes.length){const max=Math.max(...votes.map(x=>Number(x.votes)));votes.filter(x=>Number(x.votes)===max).forEach(x=>{foolTotals[x.player_id]=(foolTotals[x.player_id]||0)+1})}
+  if(season&&g.season_id!==season)continue;
+  (data.salt||[]).forEach(x=>{totals[x.player_id]??={sum:0,count:0};totals[x.player_id].sum+=Number(x.average)*Number(x.count);totals[x.player_id].count+=Number(x.count)});
+  if(votes.length){const top=Math.max(...votes.map(x=>Number(x.votes)));votes.filter(x=>Number(x.votes)===top).forEach(x=>{fools[x.player_id]=(fools[x.player_id]||0)+1})}
+ }
+ const salt=Object.entries(totals).map(([id,x])=>({name:playerName(id),avg:x.count?x.sum/x.count:0,count:x.count})).sort((a,b)=>b.avg-a.avg);
+ const fool=Object.entries(fools).map(([id,n])=>({name:playerName(id),awards:n})).sort((a,b)=>b.awards-a.awards);
+ document.getElementById('saltLeaderboard').innerHTML=salt.map((x,i)=>`<div class="player">#${i+1} <strong>${escapeHtml(x.name)}</strong><br><small>Average salt rating: <span class="percentage">${x.avg.toFixed(2)}/10</span> · ${x.count} ratings</small></div>`).join('')||'<p class="muted">No salt ratings submitted yet.</p>';
+ document.getElementById('foolLeaderboard').innerHTML=fool.map((x,i)=>`<div class="player">#${i+1} <strong>${escapeHtml(x.name)}</strong><br><small>${x.awards} Fool of the Pod award(s)</small></div>`).join('')||'<p class="muted">No Fool of the Pod votes submitted yet.</p>';
+ renderHistory();renderAchievements();renderHallOfFame();renderWallOfShame();
+}
+async function loadManagePlayers(){
+ if(!isOrganiser)return;
+ const [pr,regs]=await Promise.all([
+  db.from('profiles').select('user_id,display_name,role,approval_status,created_at').order('created_at',{ascending:false}),
+  db.from('player_registrations').select('user_id,email,created_at').order('created_at',{ascending:false})
+ ]);
+ if(pr.error||regs.error){document.getElementById('registrationRows').textContent='Could not load registrations: '+(pr.error||regs.error).message;return}
+ const emails=new Map((regs.data||[]).map(x=>[x.user_id,x.email]));
+ const profiles=(pr.data||[]).filter(x=>x.role!=='organiser');
+ document.getElementById('registrationRows').innerHTML=profiles.map(p=>{
+  const linked=allPlayers.find(x=>x.linked_user_id===p.user_id),options='<option value="">Choose existing player record</option>'+allPlayers.filter(x=>!x.linked_user_id||x.linked_user_id===p.user_id).map(x=>`<option value="${x.id}" ${linked?.id===x.id?'selected':''}>${escapeHtml(x.display_name)}${x.is_active===false?' (inactive)':''}</option>`).join('');
+  return`<div class="card"><strong>${escapeHtml(p.display_name||'Unnamed account')}</strong><br><small>${escapeHtml(emails.get(p.user_id)||'Email unavailable')} · ${escapeHtml(p.approval_status||'pending')}</small><br>${linked?`<span class="badge">Linked to ${escapeHtml(linked.display_name)}</span>`:''}<label>Link to player record</label><select id="link-${p.user_id}">${options}</select><div class="inline-actions"><button onclick="approveAndLink('${p.user_id}')">Approve / save link</button><button class="danger" onclick="rejectAccount('${p.user_id}')">Reject</button></div></div>`;
+ }).join('')||'<p class="muted">No player registrations found.</p>';
+ document.getElementById('managePlayerRows').innerHTML=allPlayers.map(p=>`<div class="player"><strong>${escapeHtml(p.display_name)}</strong> ${p.is_active===false?'<span class="badge">Inactive</span>':''}<br><small>${p.linked_user_id?'Account linked':'No account linked'}</small><div class="inline-actions"><button class="secondary" onclick="renamePlayer('${p.id}')">Edit name</button><button class="secondary" onclick="togglePlayer('${p.id}',${p.is_active!==false})">${p.is_active===false?'Reactivate':'Deactivate'}</button></div></div>`).join('');
+}
+async function createPlayerRecord(){
+ if(!isOrganiser){alert('Only an organiser can add player records.');return}
+ const input=document.getElementById('newPlayerName');
+ const name=input.value.trim();
+ if(!name){message('newPlayerMessage','Please enter a player name.');input.focus();return}
+ const button=input.parentElement.querySelector('button');
+ button.disabled=true;message('newPlayerMessage','Adding player...');
+ const {data,error}=await db.from('players').insert({display_name:name,is_active:true,linked_user_id:null}).select('*').single();
+ button.disabled=false;
+ if(error){message('newPlayerMessage','Could not add player: '+error.message);return}
+ input.value='';
+ message('newPlayerMessage',name+' has been added. You can now select this player record in the registration above and approve/link their account.');
+ await loadData();
+}
+
+async function approveAndLink(userId){
+ const playerId=document.getElementById('link-'+userId)?.value;if(!playerId){alert('Choose an existing player record first.');return}
+ const player=allPlayers.find(p=>p.id===playerId);if(!player)return;
+ if(player.linked_user_id&&player.linked_user_id!==userId){alert('That player record is already linked to another account.');return}
+ const {error:pe}=await db.from('players').update({linked_user_id:userId,is_active:true}).eq('id',playerId);if(pe){alert('Could not link player: '+pe.message);return}
+ const {error:ae}=await db.from('profiles').update({approval_status:'approved'}).eq('user_id',userId);if(ae){alert('Player linked, but approval update failed: '+ae.message);return}
+ alert('Account approved and linked successfully.');await loadData();
+}
+async function rejectAccount(userId){if(!confirm('Reject this player registration?'))return;const {error}=await db.from('profiles').update({approval_status:'rejected'}).eq('user_id',userId);if(error){alert(error.message);return}await loadManagePlayers()}
+async function renamePlayer(id){const p=allPlayers.find(x=>x.id===id),name=prompt('Enter the player name:',p?.display_name||'');if(name===null||!name.trim())return;const {error}=await db.from('players').update({display_name:name.trim()}).eq('id',id);if(error){alert(error.message);return}await loadData()}
+async function togglePlayer(id,active){const {error}=await db.from('players').update({is_active:!active}).eq('id',id);if(error){alert(error.message);return}await loadData()}
+db.auth.onAuthStateChange((event,session)=>{
+ if(event==='PASSWORD_RECOVERY'){
+  document.getElementById('app').classList.add('hidden');document.getElementById('pendingScreen').classList.add('hidden');document.getElementById('headerActions').classList.add('hidden');document.getElementById('login').classList.remove('hidden');
+  document.getElementById('loginFields').classList.add('hidden');document.getElementById('registerFields').classList.add('hidden');document.getElementById('resetPasswordFields').classList.remove('hidden');
+  message('loginMessage','Enter and confirm your new password below.');
+ }
+});
+db.auth.getSession().then(({data,error})=>{if(error){console.error(error);return}if(data.session)start()});
 </script>
 </body>
 </html>
-
-
