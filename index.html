@@ -149,7 +149,7 @@ th{color:var(--accent)}
  <section id="achievements" class="card hidden"><h2>🎖 Achievement Gallery</h2><p class="muted">Earn achievements by playing, winning and making league history.</p><div id="achievementContent">Loading...</div></section>
  <section id="wallOfShame" class="card hidden"><h2>☠ Wall of Shame</h2><p class="muted">Not every record is one to celebrate...</p><div id="wallOfShameContent">Loading...</div></section>
  <section id="decks" class="card hidden">
-  <h2>⚔ Commander decks</h2><label>Season</label><select id="deckSeason" onchange="renderCommanderStats()"></select><div id="deckRows">Loading...</div><div id="commanderMatchupDetails" class="card hidden"></div>
+  <h2>⚔ Commander decks</h2><label>Season</label><select id="deckSeason" onchange="renderCommanderStats()"></select><label>View an individual player's commander statistics</label><select id="deckPlayer" onchange="renderCommanderStats()"><option value="">Choose a player</option></select><div id="deckPlayerRows"></div><div id="deckRows">Loading...</div><div id="commanderMatchupDetails" class="card hidden"></div>
  </section>
  <section id="history" class="card hidden"><h2>Game history</h2><label>Season</label><select id="historySeason" onchange="renderHistory()"></select><div id="historyRows">Loading...</div><div id="editGamePanel" class="edit-game-panel hidden"><h3>✏️ Edit recorded game</h3><p class="muted">Correct the game details below. Only organisers can edit games.</p><input type="hidden" id="editGameId"><label>Session name</label><input id="editSession" placeholder="e.g. Friday Commander Night"><div class="form-grid"><div><label>Date played</label><input id="editPlayedAt" type="date"></div><div><label>Season</label><select id="editSeason"></select></div></div><label>Game winner</label><select id="editWinner"></select><div id="editParticipants"></div><p id="editVoteWarning" class="muted"></p><div class="inline-actions"><button onclick="saveEditedGame()">Save changes</button><button class="secondary" onclick="closeEditGame()">Cancel</button></div><p id="editGameMessage" class="muted" aria-live="polite"></p></div></section>
  <section id="votes" class="card hidden">
@@ -265,7 +265,7 @@ async function loadData(){
  allPlayers=p.data||[];players=allPlayers.filter(x=>x.is_active!==false);seasons=s.data||[];games=g.data||[];gamePlayers=gp.data||[];commanders=c.data||[];
  const active=seasons.find(x=>x.is_active===true);seasonId=active?.id||seasons[0]?.id||null;
  document.getElementById('playerCount').textContent=players.length;document.getElementById('gameCount').textContent=games.length;document.getElementById('winCount').textContent=games.length;
- populateSeasonSelectors();populateVoteSeason();populateRecordPlayers();renderOwnPhotoEditor();renderPlayerLeaderboard();renderCommanderStats();renderHistory();renderOverview();renderHallOfFame();renderAchievements();renderWallOfShame();
+ populateSeasonSelectors();populateDeckPlayerSelector();populateVoteSeason();populateRecordPlayers();renderOwnPhotoEditor();renderPlayerLeaderboard();renderCommanderStats();renderHistory();renderOverview();renderHallOfFame();renderAchievements();renderWallOfShame();
  if(isOrganiser)loadManagePlayers();
  await loadVoting();
 }
@@ -275,6 +275,12 @@ function populateSeasonSelectors(){
   el.innerHTML='<option value="all">All seasons</option>'+seasons.map(s=>`<option value="${s.id}">${escapeHtml(seasonName(s))}</option>`).join('');
   el.value=[...el.options].some(o=>o.value===old)?old:(seasonId||'all');
  });
+}
+function populateDeckPlayerSelector(){
+ const el=document.getElementById('deckPlayer');if(!el)return;
+ const old=el.value;
+ el.innerHTML='<option value="">Choose a player</option>'+allPlayers.map(p=>`<option value="${p.id}">${escapeHtml(p.display_name)}</option>`).join('');
+ el.value=[...el.options].some(o=>o.value===old)?old:'';
 }
 function getSelectedSeason(id){const v=document.getElementById(id).value;return v==='all'?null:v}
 function populateVoteSeason(){const el=document.getElementById('voteSeason');if(!el)return;const old=el.value;el.innerHTML='<option value="all">All seasons</option>'+seasons.map(s=>`<option value="${s.id}">${escapeHtml(seasonName(s))}</option>`).join('');el.value=[...el.options].some(o=>o.value===old)?old:'all'}
@@ -390,8 +396,22 @@ function renderCommanderStats(){
  const list=filteredGames(getSelectedSeason('deckSeason')),rows=gameParticipants(list),stats={};
  rows.forEach(r=>{if(!r.commander_id)return;stats[r.commander_id]??={played:0,wins:0};stats[r.commander_id].played++;const g=list.find(x=>x.id===r.game_id);if(g?.winner_player_id===r.player_id)stats[r.commander_id].wins++});
  const res=Object.entries(stats).map(([id,s])=>({id,name:commanderName(id),played:s.played,wins:s.wins,rate:s.played?s.wins/s.played*100:0})).sort((a,b)=>b.rate-a.rate||b.played-a.played);
+ const selectedPlayerId=document.getElementById('deckPlayer')?.value||'';
+ const personalEl=document.getElementById('deckPlayerRows');
+ if(personalEl){
+  if(!selectedPlayerId){
+   personalEl.innerHTML='<p class="muted">Choose a player above to see their personal win rates with each commander. These figures are calculated using only their games.</p>';
+  }else{
+   const personalRows=rows.filter(r=>r.player_id===selectedPlayerId&&r.commander_id);
+   const personalStats={};
+   personalRows.forEach(r=>{personalStats[r.commander_id]??={played:0,wins:0};personalStats[r.commander_id].played++;const g=list.find(x=>x.id===r.game_id);if(g?.winner_player_id===selectedPlayerId)personalStats[r.commander_id].wins++});
+   const personal=Object.entries(personalStats).map(([id,v])=>({name:commanderName(id),played:v.played,wins:v.wins,rate:v.played?v.wins/v.played*100:0})).sort((a,b)=>b.rate-a.rate||b.played-a.played);
+   const selectedName=playerName(selectedPlayerId);
+   personalEl.innerHTML=`<h3>${escapeHtml(selectedName)} — personal commander performance</h3><p class="muted">Only ${escapeHtml(selectedName)}'s games are included. Other players using the same commander do not affect these percentages.</p>${personal.length?`<div class="table-wrap"><table><thead><tr><th>Commander</th><th>Games</th><th>Wins</th><th>Win %</th></tr></thead><tbody>${personal.map(c=>`<tr><td>${escapeHtml(c.name)}</td><td>${c.played}</td><td>${c.wins}</td><td class="percentage">${c.rate.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No commander games recorded for this player in the selected season.</p>'}`;
+  }
+ }
  document.getElementById('commanderMatchupDetails').classList.add('hidden');
- document.getElementById('deckRows').innerHTML='<h3>Best performing commanders</h3>'+res.map((d,i)=>`<div class="player"><button class="click-name" onclick="openCommanderMatchups('${d.id}')"><strong>#${i+1} ${escapeHtml(d.name)}</strong></button><br><small>${d.wins} wins · ${d.played} games · <span class="percentage">${d.rate.toFixed(1)}%</span> win rate</small><br><small>Click commander to view matchups ↓</small></div>`).join('')+'<h3>Most popular commanders</h3>'+[...res].sort((a,b)=>b.played-a.played).map((d,i)=>`<div class="player"><strong>#${i+1} ${escapeHtml(d.name)}</strong><br><small>${d.played} games played</small></div>`).join('')||'<p>No commander statistics available yet.</p>';
+ document.getElementById('deckRows').innerHTML='<h3>Best performing commanders — league-wide</h3>'+res.map((d,i)=>`<div class="player"><button class="click-name" onclick="openCommanderMatchups('${d.id}')"><strong>#${i+1} ${escapeHtml(d.name)}</strong></button><br><small>${d.wins} wins · ${d.played} games · <span class="percentage">${d.rate.toFixed(1)}%</span> win rate</small><br><small>Click commander to view matchups ↓</small></div>`).join('')+'<h3>Most popular commanders — league-wide</h3>'+[...res].sort((a,b)=>b.played-a.played).map((d,i)=>`<div class="player"><strong>#${i+1} ${escapeHtml(d.name)}</strong><br><small>${d.played} games played</small></div>`).join('')||'<p>No commander statistics available yet.</p>';
 }
 function openCommanderMatchups(id){
  const list=filteredGames(getSelectedSeason('deckSeason')),rows=gameParticipants(list),results={};
