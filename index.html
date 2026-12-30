@@ -20,7 +20,7 @@ button.secondary{background:#373044;border:1px solid #514666}
 button.danger{background:#8b394b}
 button:disabled{opacity:.5;cursor:not-allowed}
 .header-actions{display:flex;align-items:center;gap:10px}.header-actions button{width:auto;margin:0}
-nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin:14px 0}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:14px 0}
 nav button{margin:0;padding:10px 8px;min-width:0}
 .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
 .stat div,.profile-stat div{background:var(--panel2);padding:13px;border-radius:10px;text-align:center}
@@ -43,6 +43,26 @@ th{color:var(--accent)}
 .vote-row{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center}
 .vote-row select{margin:3px 0}
 .badge{display:inline-block;padding:3px 8px;border-radius:20px;background:#403451;color:var(--accent);font-size:12px}
+
+/* Original fantasy trading-card styling for league profiles and achievements */
+.nav-extra{background:#403451!important;border:1px solid #725b91!important}
+.tcg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:14px;margin:14px 0}
+.tcg-card{position:relative;overflow:hidden;min-height:300px;padding:9px;border-radius:16px;background:linear-gradient(145deg,#d8c6a0,#756347 48%,#241f29);border:2px solid #b99a61;box-shadow:0 7px 18px #0008;color:#211b18}
+.tcg-inner{height:100%;min-height:278px;padding:10px;border-radius:10px;border:1px solid #ead9ad;background:linear-gradient(160deg,#eee3c6,#c8b58c 55%,#e6d9b8);display:flex;flex-direction:column;gap:8px}
+.tcg-title{font-family:Georgia,serif;font-weight:bold;font-size:17px;display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #776447;padding-bottom:6px}
+.tcg-art{height:112px;border:2px solid #88724d;border-radius:5px;background:radial-gradient(ellipse at 50% 35%,#e9d7a1 0,#927e65 38%,#40394b 72%,#1d1a2b 100%);display:flex;align-items:center;justify-content:center;font-size:48px;text-shadow:0 3px 9px #0009;color:#fff0cf}
+.tcg-type{font:italic 12px Georgia,serif;border-top:1px solid #8d7957;border-bottom:1px solid #8d7957;padding:4px 0;color:#493c2b}
+.tcg-text{font:13px Georgia,serif;line-height:1.4;flex:1;color:#30271f}
+.tcg-power{align-self:flex-end;border:2px solid #756044;border-radius:7px;padding:2px 9px;background:#eee3c6;font:bold 15px Georgia,serif}
+.tcg-card.gold{background:linear-gradient(145deg,#fff0a8,#b17b24 48%,#4a3212)}
+.tcg-card.silver{background:linear-gradient(145deg,#f4f4f4,#9b9b9b 48%,#34343a)}
+.tcg-card.bronze{background:linear-gradient(145deg,#f0c29b,#9b5c36 48%,#3e241d)}
+.tcg-card.mythic{background:linear-gradient(145deg,#ffcf79,#9e3d35 48%,#291c37)}
+.tcg-card.locked{filter:saturate(.35);opacity:.65}
+.tcg-section{margin-top:20px}.record-chip{display:inline-block;background:#e4d6b5;color:#392f23;border-radius:12px;padding:3px 8px;font:12px Georgia,serif;margin:2px}
+.profile-hero{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:center}
+.profile-emblem{min-height:150px;border:5px ridge #b99a61;border-radius:12px;background:radial-gradient(circle,#bba7d7,#4c3c65 65%,#211b2d);display:flex;align-items:center;justify-content:center;font-size:65px}
+@media(max-width:480px){.profile-hero{grid-template-columns:1fr}.profile-emblem{min-height:100px}.tcg-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tcg-card{min-height:275px;padding:6px}.tcg-inner{min-height:255px;padding:7px}.tcg-art{height:90px}}
 @media(max-width:700px){
  header{padding:14px}.header-actions{width:100%}.header-actions button{flex:1}
  main{padding:9px}.card{padding:13px;margin:10px 0}
@@ -92,6 +112,9 @@ th{color:var(--accent)}
   <button onclick="show('leaderboard')">Players</button>
   <button onclick="show('decks')">Decks</button>
   <button onclick="show('history')">History</button>
+  <button onclick="show('hallOfFame')" class="nav-extra">Hall of Fame</button>
+  <button onclick="show('achievements')" class="nav-extra">Achievements</button>
+  <button onclick="show('wallOfShame')" class="nav-extra">Wall of Shame</button>
   <button id="votesNav" onclick="show('votes')">Voting</button>
   <button id="manageNav" class="hidden" onclick="show('manage')">Manage players</button>
  </nav>
@@ -111,6 +134,9 @@ th{color:var(--accent)}
   <h2>🏆 Player leaderboard</h2><label>Season</label><select id="playerSeason" onchange="renderPlayerLeaderboard()"></select><div id="leaderRows">Loading...</div>
  </section>
  <section id="playerProfile" class="card hidden"><button class="secondary back-button" onclick="show('leaderboard')">← Back to players</button><div id="playerProfileContent"></div></section>
+ <section id="hallOfFame" class="card hidden"><h2>🏆 Hall of Fame</h2><p class="muted">All-time legends, league records and champions.</p><div id="hallOfFameContent">Loading...</div></section>
+ <section id="achievements" class="card hidden"><h2>🎖 Achievement Gallery</h2><p class="muted">Earn achievements by playing, winning and making league history.</p><div id="achievementContent">Loading...</div></section>
+ <section id="wallOfShame" class="card hidden"><h2>☠ Wall of Shame</h2><p class="muted">Not every record is one to celebrate...</p><div id="wallOfShameContent">Loading...</div></section>
  <section id="decks" class="card hidden">
   <h2>⚔ Commander decks</h2><label>Season</label><select id="deckSeason" onchange="renderCommanderStats()"></select><div id="deckRows">Loading...</div><div id="commanderMatchupDetails" class="card hidden"></div>
  </section>
@@ -205,7 +231,7 @@ async function loadData(){
  allPlayers=p.data||[];players=allPlayers.filter(x=>x.is_active!==false);seasons=s.data||[];games=g.data||[];gamePlayers=gp.data||[];commanders=c.data||[];
  const active=seasons.find(x=>x.is_active===true);seasonId=active?.id||seasons[0]?.id||null;
  document.getElementById('playerCount').textContent=players.length;document.getElementById('gameCount').textContent=games.length;document.getElementById('winCount').textContent=games.length;
- populateSeasonSelectors();populateVoteSeason();populateRecordPlayers();renderPlayerLeaderboard();renderCommanderStats();renderHistory();renderOverview();
+ populateSeasonSelectors();populateVoteSeason();populateRecordPlayers();renderPlayerLeaderboard();renderCommanderStats();renderHistory();renderOverview();renderHallOfFame();renderAchievements();renderWallOfShame();
  if(isOrganiser)loadManagePlayers();
  await loadVoting();
 }
@@ -224,7 +250,7 @@ function show(id){
  document.querySelectorAll('#app > section.card').forEach(s=>s.classList.add('hidden'));
  const target=document.getElementById(id);if(target)target.classList.remove('hidden');
  if(id==='leaderboard')renderPlayerLeaderboard();if(id==='decks'){document.getElementById('commanderMatchupDetails').classList.add('hidden');renderCommanderStats()}
- if(id==='history')renderHistory();if(id==='overview')renderOverview();if(id==='votes')loadVoting();if(id==='manage'&&isOrganiser)loadManagePlayers();
+ if(id==='history')renderHistory();if(id==='overview')renderOverview();if(id==='hallOfFame')renderHallOfFame();if(id==='achievements')renderAchievements();if(id==='wallOfShame')renderWallOfShame();if(id==='votes')loadVoting();if(id==='manage'&&isOrganiser)loadManagePlayers();
 }
 function populateRecordPlayers(){if(isOrganiser&&document.getElementById('participants').children.length===0)addParticipant()}
 function addParticipant(){
@@ -268,13 +294,62 @@ function renderPlayerLeaderboard(){
  const res=playerStats(getSelectedSeason('playerSeason'));
  document.getElementById('leaderRows').innerHTML=res.map((p,i)=>`<div class="player"><button class="click-name" onclick="openPlayerProfile('${p.id}')"><strong>#${i+1} ${escapeHtml(p.display_name)}</strong></button><br><small>${p.wins} wins · ${p.played} games · <span class="percentage">${p.rate.toFixed(1)}%</span> win rate</small><br><small>Most played: ${escapeHtml(p.mostPlayed)}</small></div>`).join('')||'<p>No player statistics available yet.</p>';
 }
+function playerAllTimeSummary(id){
+ const rows=gamePlayers.filter(r=>r.player_id===id),played=games.filter(g=>rows.some(r=>r.game_id===g.id)).sort((a,b)=>new Date(a.played_at||0)-new Date(b.played_at||0));
+ const wins=played.filter(g=>g.winner_player_id===id).length;let streak=0,best=0,losses=0,lossStreak=0;
+ played.forEach(g=>{if(g.winner_player_id===id){streak++;best=Math.max(best,streak);lossStreak=0}else{streak=0;losses++;lossStreak++}});
+ const commanderCounts={};rows.forEach(r=>{if(r.commander_id)commanderCounts[r.commander_id]=(commanderCounts[r.commander_id]||0)+1});
+ const most=Object.entries(commanderCounts).sort((a,b)=>b[1]-a[1])[0];
+ return {id,played:played.length,wins,losses,rate:played.length?wins/played.length*100:0,bestStreak:best,currentWinStreak:streak,currentLosingStreak:lossStreak,mostPlayed:most?commanderName(most[0]):'Not recorded',mostPlayedCount:most?.[1]||0};
+}
+function achievementsForPlayer(id){
+ const st=playerAllTimeSummary(id),earned=[];
+ const defs=[
+  ['First Blood','Win your first league game.','⚔','bronze',st.wins>=1],
+  ['Hat Trick','Win three games in a row.','🔥','silver',st.bestStreak>=3],
+  ['Untouchable','Win 10 games in a row.','👑','mythic',st.bestStreak>=10],
+  ['Veteran','Play 25 league games.','🛡','silver',st.played>=25],
+  ['Centurion','Play 100 league games.','💯','gold',st.played>=100],
+  ['Crowd Favourite','Receive 25 Salt ratings.','🌶','bronze',(voteTotals[id]?.count||0)>=25],
+  ['Pod Fool','Receive a Fool of the Pod award.','🤡','bronze',(foolTotals[id]||0)>=1],
+  ['Seasoned Menace','Win 25 league games.','🏆','gold',st.wins>=25]
+ ];
+ return defs.map(d=>({name:d[0],description:d[1],icon:d[2],rarity:d[3],earned:!!d[4]}));
+}
+function achievementCard(a,p){return `<div class="tcg-card ${a.rarity} ${a.earned?'':'locked'}"><div class="tcg-inner"><div class="tcg-title"><span>${escapeHtml(a.name)}</span><span>✦</span></div><div class="tcg-art">${a.icon}</div><div class="tcg-type">${a.earned?'Achievement unlocked':'Achievement locked'}</div><div class="tcg-text">${escapeHtml(a.description)}${p?`<br><br><strong>${escapeHtml(p)}</strong>`:''}</div><div class="tcg-power">${a.earned?'UNLOCKED':'LOCKED'}</div></div></div>`}
+function renderAchievements(){
+ const earned=[];allPlayers.filter(p=>p.is_active!==false).forEach(p=>achievementsForPlayer(p.id).filter(a=>a.earned).forEach(a=>earned.push({...a,player:p.display_name})));
+ const total=allPlayers.filter(p=>p.is_active!==false).length;
+ document.getElementById('achievementContent').innerHTML=`<div class="notice">${earned.length} achievements unlocked across ${total} active players. Untouchable requires 10 consecutive wins in games the player participated in.</div>`+allPlayers.filter(p=>p.is_active!==false).map(p=>{const a=achievementsForPlayer(p.id),count=a.filter(x=>x.earned).length;return `<div class="tcg-section"><h3>${escapeHtml(p.display_name)} <span class="badge">${count}/${a.length} unlocked</span></h3><div class="tcg-grid">${a.map(x=>achievementCard(x)).join('')}</div></div>`}).join('')||'<p>No active player records yet.</p>';
+}
+function renderHallOfFame(){
+ const summaries=allPlayers.filter(p=>p.is_active!==false).map(p=>({...p,...playerAllTimeSummary(p.id)}));
+ const byWins=[...summaries].filter(p=>p.played).sort((a,b)=>b.wins-a.wins||b.rate-a.rate);
+ const byRate=[...summaries].filter(p=>p.played>=5).sort((a,b)=>b.rate-a.rate||b.wins-a.wins);
+ const byGames=[...summaries].sort((a,b)=>b.played-a.played);
+ const byStreak=[...summaries].sort((a,b)=>b.bestStreak-a.bestStreak);
+ const bestCommander={};gamePlayers.forEach(r=>{if(!r.commander_id)return;const g=games.find(x=>x.id===r.game_id);if(!g)return;bestCommander[r.commander_id]??={name:commanderName(r.commander_id),games:0,wins:0};bestCommander[r.commander_id].games++;if(g.winner_player_id===r.player_id)bestCommander[r.commander_id].wins++});
+ const commanderLeaders=Object.values(bestCommander).filter(c=>c.games>=3).map(c=>({...c,rate:c.wins/c.games*100})).sort((a,b)=>b.rate-a.rate||b.games-a.games).slice(0,5);
+ const rank=(arr,key,label,fmt)=>`<div class="card"><h3>${label}</h3>${arr.slice(0,5).map((p,i)=>`<div class="player"><strong>${i===0?'👑 ':''}#${i+1} ${escapeHtml(p.display_name)}</strong><br><small>${fmt(p)}</small></div>`).join('')||'<p class="muted">No records yet.</p>'}</div>`;
+ document.getElementById('hallOfFameContent').innerHTML=`<div class="tcg-grid"><div class="tcg-card gold"><div class="tcg-inner"><div class="tcg-title">League Champion</div><div class="tcg-art">🏆</div><div class="tcg-type">Most all-time wins</div><div class="tcg-text">${byWins[0]?escapeHtml(byWins[0].display_name)+' leads with '+byWins[0].wins+' wins.':'Awaiting the first champion.'}</div><div class="tcg-power">${byWins[0]?.wins||0} W</div></div></div><div class="tcg-card silver"><div class="tcg-inner"><div class="tcg-title">Win Rate Royalty</div><div class="tcg-art">⚔️</div><div class="tcg-type">Minimum five games</div><div class="tcg-text">${byRate[0]?escapeHtml(byRate[0].display_name)+' · '+byRate[0].rate.toFixed(1)+'% win rate.':'Five games needed to qualify.'}</div><div class="tcg-power">${byRate[0]?byRate[0].rate.toFixed(1)+'%':'—'}</div></div></div><div class="tcg-card mythic"><div class="tcg-inner"><div class="tcg-title">Untouchable Streak</div><div class="tcg-art">👑</div><div class="tcg-type">Longest consecutive wins</div><div class="tcg-text">${byStreak[0]&&byStreak[0].bestStreak?escapeHtml(byStreak[0].display_name)+' holds the record.':'No winning streak recorded yet.'}</div><div class="tcg-power">${byStreak[0]?.bestStreak||0}</div></div></div></div><div class="form-grid">${rank(byWins,'wins','Most league wins',p=>`${p.wins} wins · ${p.played} games`)}${rank(byRate,'rate','Best win percentage (5+ games)',p=>`${p.rate.toFixed(1)}% · ${p.wins} wins`)}${rank(byGames,'played','Most games played',p=>`${p.played} games played`)}${rank(byStreak,'bestStreak','Longest winning streak',p=>`${p.bestStreak} consecutive wins`)}</div><div class="card"><h3>Top commander win rates (3+ games)</h3>${commanderLeaders.map((c,i)=>`<div class="player"><strong>#${i+1} ${escapeHtml(c.name)}</strong><br><small>${c.rate.toFixed(1)}% · ${c.wins}/${c.games} wins</small></div>`).join('')||'<p class="muted">Not enough commander games recorded yet.</p>'}</div>`;
+}
+function renderWallOfShame(){
+ const summaries=allPlayers.filter(p=>p.is_active!==false).map(p=>({...p,...playerAllTimeSummary(p.id)}));
+ const mostLosses=[...summaries].filter(p=>p.played).sort((a,b)=>b.losses-a.losses||b.played-a.played);
+ const lowestRate=[...summaries].filter(p=>p.played>=5).sort((a,b)=>a.rate-b.rate||b.played-a.played);
+ const longestDrought=[...summaries].sort((a,b)=>b.currentLosingStreak-a.currentLosingStreak||b.losses-a.losses);
+ const mostFool=[...summaries].sort((a,b)=>(foolTotals[b.id]||0)-(foolTotals[a.id]||0));
+ const mostSalt=[...summaries].filter(p=>voteTotals[p.id]?.count).sort((a,b)=>(voteTotals[b.id].sum/voteTotals[b.id].count)-(voteTotals[a.id].sum/voteTotals[a.id].count));
+ const panel=(title,arr,fn,empty)=>`<div class="card"><h3>${title}</h3>${arr[0]?`<strong>${escapeHtml(arr[0].display_name)}</strong><br><small>${fn(arr[0])}</small>`:`<p class="muted">${empty}</p>`}</div>`;
+ document.getElementById('wallOfShameContent').innerHTML=`<div class="tcg-grid"><div class="tcg-card bronze"><div class="tcg-inner"><div class="tcg-title">Defeat Collector</div><div class="tcg-art">💀</div><div class="tcg-type">Most all-time losses</div><div class="tcg-text">${mostLosses[0]?escapeHtml(mostLosses[0].display_name)+' has collected '+mostLosses[0].losses+' losses.':'No defeats yet.'}</div><div class="tcg-power">${mostLosses[0]?.losses||0}</div></div></div><div class="tcg-card mythic"><div class="tcg-inner"><div class="tcg-title">Fool's Crown</div><div class="tcg-art">🤡</div><div class="tcg-type">Most Fool of the Pod awards</div><div class="tcg-text">${mostFool[0]&&(foolTotals[mostFool[0].id]||0)>0?escapeHtml(mostFool[0].display_name)+' has received '+foolTotals[mostFool[0].id]+' awards.':'No Fool awards yet.'}</div><div class="tcg-power">${mostFool[0]?foolTotals[mostFool[0].id]||0:0}</div></div></div></div><div class="form-grid">${panel('Lowest win percentage (5+ games)',lowestRate,p=>`${p.rate.toFixed(1)}% win rate · ${p.played} games`,'Five games required.')}${panel('Most losses',mostLosses,p=>`${p.losses} losses · ${p.played} games`,'No games recorded.')}${panel('Longest current winless run',longestDrought,p=>`${p.currentLosingStreak+' consecutive losses without a win'}`,'No games recorded.')}${panel('Highest average Salt rating',mostSalt,p=>`${(voteTotals[p.id].sum/voteTotals[p.id].count).toFixed(2)}/10 · ${voteTotals[p.id].count} ratings`,'No Salt ratings submitted.')}</div><div class="card"><h3>Most Fool of the Pod awards</h3>${mostFool.filter(p=>(foolTotals[p.id]||0)>0).slice(0,5).map((p,i)=>`<div class="player">#${i+1} <strong>${escapeHtml(p.display_name)}</strong><br><small>${foolTotals[p.id]} award(s)</small></div>`).join('')||'<p class="muted">No Fool awards yet.</p>'}</div>`;
+}
 function openPlayerProfile(id){
- const p=allPlayers.find(x=>x.id===id);if(!p)return;const season=getSelectedSeason('playerSeason'),list=filteredGames(season),rows=gameParticipants(list),played=list.filter(g=>rows.some(r=>r.game_id===g.id&&r.player_id===id)),wins=list.filter(g=>g.winner_player_id===id),rate=played.length?wins.length/played.length*100:0;
- const counts={};rows.filter(r=>r.player_id===id).forEach(r=>{if(r.commander_id)counts[r.commander_id]=(counts[r.commander_id]||0)+1});
+ const p=allPlayers.find(x=>x.id===id);if(!p)return;const st=playerAllTimeSummary(id),salt=voteTotals[id],foolAwards=foolTotals[id]||0;
+ const rows=gamePlayers.filter(r=>r.player_id===id),played=games.filter(g=>rows.some(r=>r.game_id===g.id)).sort((a,b)=>new Date(b.played_at||0)-new Date(a.played_at||0));
+ const counts={};rows.forEach(r=>{if(r.commander_id)counts[r.commander_id]=(counts[r.commander_id]||0)+1});
  const perf=Object.entries(counts).map(([cid,count])=>{const cg=played.filter(g=>rows.some(r=>r.game_id===g.id&&r.player_id===id&&r.commander_id===cid)),cw=cg.filter(g=>g.winner_player_id===id).length;return{name:commanderName(cid),games:count,wins:cw,rate:count?cw/count*100:0}}).sort((a,b)=>b.rate-a.rate);
- const hist=played.map(g=>{const own=rows.find(r=>r.game_id===g.id&&r.player_id===id);return{g,commander:commanderName(own?.commander_id),won:g.winner_player_id===id}});
- const salt=voteTotals[id],foolAwards=foolTotals[id]||0;
- document.getElementById('playerProfileContent').innerHTML=`<h2>${escapeHtml(p.display_name)}</h2><div class="profile-stat"><div><strong>${played.length}</strong><small>Games</small></div><div><strong>${wins.length}</strong><small>Wins</small></div><div><strong>${rate.toFixed(1)}%</strong><small>Win rate</small></div></div><div class="profile-stat"><div><strong>${salt&&salt.count?(salt.sum/salt.count).toFixed(2):'—'}</strong><small>Average salt / 10</small></div><div><strong>${foolAwards}</strong><small>Fool awards</small></div><div><strong>${salt?.count||0}</strong><small>Salt ratings</small></div></div><h3>Commander performance</h3>${perf.length?`<div class="table-wrap"><table><thead><tr><th>Commander</th><th>Games</th><th>Wins</th><th>Win %</th></tr></thead><tbody>${perf.map(c=>`<tr><td>${escapeHtml(c.name)}</td><td>${c.games}</td><td>${c.wins}</td><td class="percentage">${c.rate.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No commander data recorded.</p>'}<h3>Game history</h3>${hist.map(h=>`<div class="player"><strong>${h.won?'🏆 Win':'Game played'}</strong><br><small>${escapeHtml(h.g.session_name||'Commander game')} · ${h.g.played_at?new Date(h.g.played_at).toLocaleDateString():'Date unavailable'}</small><br><small>Commander: ${escapeHtml(h.commander)}</small></div>`).join('')||'<p>No games recorded.</p>'}`;
+ const earned=achievementsForPlayer(id).filter(a=>a.earned),hist=played.map(g=>{const own=rows.find(r=>r.game_id===g.id&&r.player_id===id);return{g,commander:commanderName(own?.commander_id),won:g.winner_player_id===id}});
+ document.getElementById('playerProfileContent').innerHTML=`<div class="tcg-card gold"><div class="tcg-inner"><div class="tcg-title"><span>${escapeHtml(p.display_name)}</span><span>✦ COMMANDER LEAGUE</span></div><div class="profile-hero"><div class="profile-emblem">⚔️</div><div><div class="tcg-type">Legendary Player</div><h2 style="color:#30271f;margin:8px 0">${escapeHtml(p.display_name)}</h2><p class="tcg-text">${earned.length} achievements unlocked · ${st.bestStreak} game winning streak record</p><span class="record-chip">${st.wins} wins</span><span class="record-chip">${st.rate.toFixed(1)}% win rate</span></div></div><div class="tcg-type">Player statistics</div><div class="profile-stat"><div><strong>${st.played}</strong><small>Games</small></div><div><strong>${st.wins}</strong><small>Wins</small></div><div><strong>${st.rate.toFixed(1)}%</strong><small>Win rate</small></div></div><div class="profile-stat"><div><strong>${salt&&salt.count?(salt.sum/salt.count).toFixed(2):'—'}</strong><small>Average salt / 10</small></div><div><strong>${foolAwards}</strong><small>Fool awards</small></div><div><strong>${st.bestStreak}</strong><small>Best win streak</small></div></div><div class="tcg-power">${st.wins} / ${st.played}</div></div></div><h3>Achievement cards</h3><div class="tcg-grid">${achievementsForPlayer(id).map(a=>achievementCard(a)).join('')}</div><h3>Commander performance</h3>${perf.length?`<div class="table-wrap"><table><thead><tr><th>Commander</th><th>Games</th><th>Wins</th><th>Win %</th></tr></thead><tbody>${perf.map(c=>`<tr><td>${escapeHtml(c.name)}</td><td>${c.games}</td><td>${c.wins}</td><td class="percentage">${c.rate.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No commander data recorded.</p>'}<h3>Game history</h3>${hist.map(h=>`<div class="player"><strong>${h.won?'🏆 Win':'Game played'}</strong><br><small>${escapeHtml(h.g.session_name||'Commander game')} · ${h.g.played_at?new Date(h.g.played_at).toLocaleDateString():'Date unavailable'}</small><br><small>Commander: ${escapeHtml(h.commander)}</small></div>`).join('')||'<p>No games recorded.</p>'}`;
  show('playerProfile');
 }
 function renderCommanderStats(){
@@ -339,7 +414,7 @@ async function loadVoteLeaderboards(){
  const fool=Object.entries(fools).map(([id,n])=>({name:playerName(id),awards:n})).sort((a,b)=>b.awards-a.awards);
  document.getElementById('saltLeaderboard').innerHTML=salt.map((x,i)=>`<div class="player">#${i+1} <strong>${escapeHtml(x.name)}</strong><br><small>Average salt rating: <span class="percentage">${x.avg.toFixed(2)}/10</span> · ${x.count} ratings</small></div>`).join('')||'<p class="muted">No salt ratings submitted yet.</p>';
  document.getElementById('foolLeaderboard').innerHTML=fool.map((x,i)=>`<div class="player">#${i+1} <strong>${escapeHtml(x.name)}</strong><br><small>${x.awards} Fool of the Pod award(s)</small></div>`).join('')||'<p class="muted">No Fool of the Pod votes submitted yet.</p>';
- renderHistory();
+ renderHistory();renderAchievements();renderHallOfFame();renderWallOfShame();
 }
 async function loadManagePlayers(){
  if(!isOrganiser)return;
@@ -386,3 +461,4 @@ db.auth.getSession().then(({data,error})=>{if(error){console.error(error);return
 </script>
 </body>
 </html>
+
