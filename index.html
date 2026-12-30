@@ -177,7 +177,7 @@ let voteResultsByGame={},voteTotals={},foolTotals={};
 function message(id,text){const el=document.getElementById(id);if(el)el.textContent=text}
 function avatarMarkup(p,large=false){const cls=large?'avatar avatar-large':'avatar';return p?.avatar_url?`<img class="${cls}" src="${escapeHtml(p.avatar_url)}" alt="${escapeHtml(p.display_name||'Player')} profile photo">`:`<span class="${cls}">${escapeHtml((p?.display_name||'?').trim().charAt(0).toUpperCase())}</span>`}
 function renderOwnPhotoEditor(){const el=document.getElementById('ownPhotoEditor');if(!el)return;if(!currentPlayer){el.innerHTML='<p class="muted">Your account is not linked to a player record yet.</p>';return}el.innerHTML=`${avatarMarkup(currentPlayer,true)}<div><strong>${escapeHtml(currentPlayer.display_name)}</strong><label for="profilePhotoFile">Choose a profile photo</label><input id="profilePhotoFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="uploadProfilePhoto(this)"><small>JPG, PNG, WEBP or GIF · Maximum 5 MB</small><p id="photoMessage" class="muted" aria-live="polite"></p></div>`}
-async function uploadProfilePhoto(input){const file=input.files?.[0];if(!file||!currentPlayer||!currentUser)return;if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)){message('photoMessage','Please choose a JPG, PNG, WEBP or GIF image.');input.value='';return}if(file.size>5*1024*1024){message('photoMessage','That image is larger than 5 MB. Please choose a smaller photo.');input.value='';return}message('photoMessage','Uploading photo...');try{const ext=({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[file.type],path=`${currentUser.id}/${Date.now()}.${ext}`;const {error:upErr}=await db.storage.from('player-avatars').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});if(upErr)throw upErr;const {data:{publicUrl}}=db.storage.from('player-avatars').getPublicUrl(path);const {error:dbErr}=await db.from('players').update({avatar_url:publicUrl}).eq('id',currentPlayer.id).eq('linked_user_id',currentUser.id);if(dbErr)throw dbErr;currentPlayer={...currentPlayer,avatar_url:publicUrl};const i=allPlayers.findIndex(p=>p.id===currentPlayer.id);if(i>=0)allPlayers[i]={...allPlayers[i],avatar_url:publicUrl};players=allPlayers.filter(p=>p.is_active!==false);renderOwnPhotoEditor();renderOverview();renderPlayerLeaderboard();message('photoMessage','Profile photo updated!')}catch(e){message('photoMessage','Could not upload photo: '+e.message)}}
+async function uploadProfilePhoto(input){const file=input.files?.[0];if(!file||!currentPlayer||!currentUser)return;if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)){message('photoMessage','Please choose a JPG, PNG, WEBP or GIF image.');input.value='';return}if(file.size>5*1024*1024){message('photoMessage','That image is larger than 5 MB. Please choose a smaller photo.');input.value='';return}message('photoMessage','Uploading photo...');try{const ext=({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[file.type],path=`${currentUser.id}/${Date.now()}.${ext}`;const {error:upErr}=await db.storage.from('player-avatars').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});if(upErr)throw upErr;const {data:{publicUrl}}=db.storage.from('player-avatars').getPublicUrl(path);const {error:dbErr}=await db.rpc('update_my_player_avatar',{p_avatar_url:publicUrl});if(dbErr)throw dbErr;currentPlayer={...currentPlayer,avatar_url:publicUrl};const i=allPlayers.findIndex(p=>p.id===currentPlayer.id);if(i>=0)allPlayers[i]={...allPlayers[i],avatar_url:publicUrl};players=allPlayers.filter(p=>p.is_active!==false);renderOwnPhotoEditor();renderOverview();renderPlayerLeaderboard();message('photoMessage','Profile photo updated!')}catch(e){message('photoMessage','Could not upload photo: '+e.message)}}
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function seasonName(s){return s.name||s.title||s.season_name||s.label||'Season'}
 function commanderName(id){return commanders.find(c=>c.id===id)?.name||'Unknown commander'}
@@ -435,8 +435,9 @@ async function saveEditedGame(){
  const id=document.getElementById('editGameId').value,g=games.find(x=>x.id===id);if(!g)return;
  const winner=document.getElementById('editWinner').value,season=document.getElementById('editSeason').value,date=document.getElementById('editPlayedAt').value;
  if(!winner||!season||!date){message('editGameMessage','Please choose a winner, season and date.');return}
+ const participantsLocked=document.getElementById('editGamePanel').dataset.lockParticipants==='true';
  let entries=[];
- if(document.getElementById('editGamePanel').dataset.lockParticipants!=='true'){
+ if(!participantsLocked){
   entries=[...document.querySelectorAll('#editParticipants .edit-player')].map((el,i)=>({player_id:el.value,commander:document.querySelectorAll('#editParticipants .edit-commander')[i]?.value.trim()||''}));
   if(entries.length<2||entries.some(x=>!x.player_id||!x.commander)){message('editGameMessage','Add at least two players and a commander for each.');return}
   if(new Set(entries.map(x=>x.player_id)).size!==entries.length){message('editGameMessage','Each player can only appear once in a game.');return}
@@ -444,15 +445,22 @@ async function saveEditedGame(){
  }
  const btn=document.querySelector('#editGamePanel .inline-actions button');btn.disabled=true;message('editGameMessage','Saving corrections...');
  try{
-  const updates={session_name:document.getElementById('editSession').value.trim()||null,played_at:new Date(date+'T12:00:00').toISOString(),season_id:season,winner_player_id:winner,status:'completed'};
-  const {error:ge}=await db.from('games').update(updates).eq('id',id);if(ge)throw ge;
-  if(document.getElementById('editGamePanel').dataset.lockParticipants!=='true'){
+  let participants=null;
+  if(!participantsLocked){
    for(const e of entries){const {error}=await db.from('commanders').upsert({name:e.commander},{onConflict:'name',ignoreDuplicates:true});if(error)throw error}
    const names=[...new Set(entries.map(x=>x.commander))],{data:cd,error:ce}=await db.from('commanders').select('id,name').in('name',names);if(ce)throw ce;
-   const participants=entries.map(e=>({game_id:id,player_id:e.player_id,commander_id:cd.find(c=>c.name===e.commander)?.id}));if(participants.some(x=>!x.commander_id))throw new Error('Could not find one of the selected commanders.');
-   const {error:de}=await db.from('game_players').delete().eq('game_id',id);if(de)throw de;
-   const {error:pe}=await db.from('game_players').insert(participants);if(pe)throw pe;
+   participants=entries.map(e=>({player_id:e.player_id,commander_id:cd.find(c=>c.name===e.commander)?.id}));
+   if(participants.some(x=>!x.commander_id))throw new Error('Could not find one of the selected commanders.');
   }
+  const {error}=await db.rpc('save_edited_game',{
+   p_game_id:id,
+   p_session_name:document.getElementById('editSession').value.trim()||null,
+   p_played_at:new Date(date+'T12:00:00').toISOString(),
+   p_season_id:season,
+   p_winner_player_id:winner,
+   p_participants:participants
+  });
+  if(error)throw error;
   closeEditGame();await loadData();message('editGameMessage','Game updated.');
  }catch(e){message('editGameMessage','Could not save changes: '+e.message)}finally{btn.disabled=false}
 }
@@ -551,6 +559,3 @@ db.auth.getSession().then(({data,error})=>{if(error){console.error(error);return
 </script>
 </body>
 </html>
-
-
-
