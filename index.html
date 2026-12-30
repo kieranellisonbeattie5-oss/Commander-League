@@ -104,13 +104,44 @@ let seasonId = null;
 
 function message(id,text){document.getElementById(id).textContent=text;}
 
-async function signIn(){
- const email=document.getElementById('email').value.trim();
- const password=document.getElementById('password').value;
- const {error}=await db.auth.signInWithPassword({email,password});
- if(error){message('loginMessage',error.message);return;}
- await start();
+
+async function start(){
+ const {data:{user},error:userError}=await db.auth.getUser();
+
+ if(userError || !user){
+  message('loginMessage','Could not retrieve your login details. Please sign in again.');
+  return;
+ }
+
+ const {data:profile,error:profileError}=await db
+  .from('profiles')
+  .select('display_name,role')
+  .eq('user_id',user.id)
+  .maybeSingle();
+
+ if(profileError){
+  message('loginMessage','Profile lookup error: '+profileError.message);
+  console.error('Profile lookup error:',profileError);
+  return;
+ }
+
+ if(!profile){
+  message('loginMessage','No profile found for your account.');
+  return;
+ }
+
+ if(profile.role!=='organiser'){
+  message('loginMessage','Your profile role is: '+profile.role+'. It needs to be organiser.');
+  return;
+ }
+
+ document.getElementById('login').classList.add('hidden');
+ document.getElementById('app').classList.remove('hidden');
+ document.getElementById('welcome').textContent='Signed in as '+(profile.display_name||user.email)+' · Organiser';
+
+ await loadData();
 }
+
 
 async function start(){
  const {data:{user}}=await db.auth.getUser();
