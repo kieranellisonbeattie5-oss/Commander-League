@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -30,6 +30,15 @@ nav button{width:auto;flex:1;min-width:90px}
 .muted{color:#aaa1ba;font-size:13px}
 .hidden{display:none}
 label{font-size:13px;color:#c9b8e2}
+.history-item{background:#30283f;border-radius:10px;padding:12px;margin:10px 0}
+.history-toggle{text-align:left;background:transparent;border:0;padding:8px 0;margin:0}
+.history-details{border-top:1px solid #514666;margin-top:10px;padding-top:10px}
+.deck-name{color:#d2b5ff;font-weight:bold}
+.rank{color:#d2b5ff;font-weight:bold}
+@media(max-width:500px){
+ .stat{grid-template-columns:repeat(3,1fr)}
+ nav button{min-width:42%;font-size:13px}
+}
 </style>
 </head>
 
@@ -45,12 +54,9 @@ label{font-size:13px;color:#c9b8e2}
 <section id="login" class="card">
 <h2>Welcome back</h2>
 <p class="muted">Sign in with your organiser account.</p>
-
 <input id="email" type="email" placeholder="Email address">
 <input id="password" type="password" placeholder="Password">
-
 <button onclick="window.signIn()">Sign in</button>
-
 <p id="loginMessage" class="muted"></p>
 </section>
 
@@ -68,7 +74,8 @@ label{font-size:13px;color:#c9b8e2}
 <nav>
 <button onclick="show('overview')">Overview</button>
 <button onclick="show('record')">Record game</button>
-<button onclick="show('leaderboard')">Leaderboard</button>
+<button onclick="show('leaderboard')">Players</button>
+<button onclick="show('decks')">Commander decks</button>
 <button onclick="show('history')">History</button>
 </nav>
 
@@ -94,7 +101,6 @@ label{font-size:13px;color:#c9b8e2}
 </select>
 
 <button id="saveButton" onclick="saveGame()">Save game</button>
-
 <p id="gameMessage" class="muted"></p>
 </section>
 
@@ -103,8 +109,15 @@ label{font-size:13px;color:#c9b8e2}
 <div id="leaderRows">Loading...</div>
 </section>
 
+<section id="decks" class="card hidden">
+<h2>⚔ Commander deck leaderboard</h2>
+<p class="muted">Ranked by win percentage. Each appearance of a deck in a completed game counts as one game played.</p>
+<div id="deckRows">Loading...</div>
+</section>
+
 <section id="history" class="card hidden">
 <h2>Game history</h2>
+<p class="muted">Select a game to see who played and which commanders they used.</p>
 <div id="historyRows">Loading...</div>
 </section>
 
@@ -115,7 +128,6 @@ label{font-size:13px;color:#c9b8e2}
 
 // SUPABASE CONNECTION
 const SUPABASE_URL = "https://dkiytitncfnhddnmhyzp.supabase.co";
-
 const SUPABASE_KEY = "sb_publishable_Qqu2-2nmt6KbTxwQ2hjr0Q__UkBoEqO";
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -234,6 +246,7 @@ async function loadData(){
  document.getElementById('playerCount').textContent = players.length;
 
  await loadStats();
+ await loadCommanderStats();
  await loadHistory();
 }
 
@@ -248,6 +261,7 @@ function show(id){
  document.getElementById(id).classList.remove('hidden');
 
  if(id === 'leaderboard') loadStats();
+ if(id === 'decks') loadCommanderStats();
  if(id === 'history') loadHistory();
 }
 
@@ -420,7 +434,7 @@ async function saveGame(){
 }
 
 
-// LEADERBOARD AND STATISTICS
+// PLAYER LEADERBOARD
 async function loadStats(){
 
  const {data:games,error} = await db
@@ -471,8 +485,107 @@ async function loadStats(){
 }
 
 
+// COMMANDER DECK LEADERBOARD
+async function loadCommanderStats(){
+
+ const container = document.getElementById('deckRows');
+ container.textContent = 'Loading commander statistics...';
+
+ const {data:games,error:gameError} = await db
+  .from('games')
+  .select('id,winner_player_id')
+  .eq('status','completed');
+
+ if(gameError){
+  container.textContent = gameError.message;
+  return;
+ }
+
+ if(!games || games.length === 0){
+  container.textContent = 'No completed games yet.';
+  return;
+ }
+
+ const {data:rows,error:rowError} = await db
+  .from('game_players')
+  .select('game_id,player_id,commander_id');
+
+ if(rowError){
+  container.textContent = rowError.message;
+  return;
+ }
+
+ const {data:commanders,error:commanderError} = await db
+  .from('commanders')
+  .select('id,name');
+
+ if(commanderError){
+  container.textContent = commanderError.message;
+  return;
+ }
+
+ const completedGameIds = new Set(games.map(g=>g.id));
+ const completedRows = rows.filter(r=>completedGameIds.has(r.game_id));
+
+ const deckStats = {};
+
+ completedRows.forEach(row=>{
+
+  if(!row.commander_id) return;
+
+  const commander = commanders.find(c=>c.id === row.commander_id);
+
+  if(!commander) return;
+
+  if(!deckStats[row.commander_id]){
+   deckStats[row.commander_id] = {
+    name:commander.name,
+    played:0,
+    wins:0
+   };
+  }
+
+  deckStats[row.commander_id].played++;
+
+  const game = games.find(g=>g.id === row.game_id);
+
+  if(game && game.winner_player_id === row.player_id){
+   deckStats[row.commander_id].wins++;
+  }
+
+ });
+
+ const results = Object.values(deckStats)
+  .map(deck=>({
+   ...deck,
+   rate:deck.played ? 100*deck.wins/deck.played : 0
+  }))
+  .sort((a,b)=>b.rate-a.rate || b.wins-a.wins || b.played-a.played);
+
+ if(results.length === 0){
+  container.textContent = 'No commander deck statistics available yet.';
+  return;
+ }
+
+ container.innerHTML = results.map((deck,i)=>`
+  <div class="player">
+   <strong class="rank">#${i+1}</strong>
+   <strong class="deck-name">${escapeHtml(deck.name)}</strong>
+   <br>
+   <small>
+    ${deck.wins} wins · ${deck.played} games played
+    · ${deck.rate.toFixed(1)}% win rate
+   </small>
+  </div>
+ `).join('');
+}
+
+
 // GAME HISTORY
 async function loadHistory(){
+
+ const container = document.getElementById('historyRows');
+ container.textContent = 'Loading history...';
 
  const {data:games,error} = await db
   .from('games')
@@ -482,21 +595,115 @@ async function loadHistory(){
   .limit(50);
 
  if(error){
-  message('historyRows',error.message);
+  container.textContent = error.message;
   return;
  }
 
- document.getElementById('historyRows').innerHTML =
-  (games || []).map(g=>{
+ if(!games || games.length === 0){
+  container.textContent = 'No games recorded yet.';
+  return;
+ }
 
-   const winner = players.find(p=>p.id === g.winner_player_id);
+ container.innerHTML = games.map(g=>{
 
-   return `<div class="player">
-    <strong>${escapeHtml(winner?.display_name || 'Unknown winner')}</strong><br>
-    <small>${escapeHtml(g.session_name || 'Commander game')} · ${new Date(g.played_at).toLocaleDateString()}</small>
-   </div>`;
+  const winner = players.find(p=>p.id === g.winner_player_id);
 
-  }).join('') || 'No games recorded yet.';
+  const date = g.played_at
+   ? new Date(g.played_at).toLocaleDateString()
+   : 'Date unavailable';
+
+  return `
+   <div class="history-item">
+    <button class="history-toggle" onclick="toggleGameDetails('${g.id}')">
+     <strong>${escapeHtml(g.session_name || 'Commander game')}</strong>
+     <br>
+     <small>${date} · Winner: ${escapeHtml(winner?.display_name || 'Unknown winner')}</small>
+     <br>
+     <small>Click to view game details ▼</small>
+    </button>
+    <div id="details-${g.id}" class="history-details hidden"></div>
+   </div>
+  `;
+
+ }).join('');
+}
+
+
+// EXPAND GAME HISTORY DETAILS
+async function toggleGameDetails(gameId){
+
+ const details = document.getElementById('details-'+gameId);
+
+ if(!details) return;
+
+ if(!details.classList.contains('hidden')){
+  details.classList.add('hidden');
+  return;
+ }
+
+ details.classList.remove('hidden');
+
+ if(details.dataset.loaded === 'true') return;
+
+ details.textContent = 'Loading game details...';
+
+ const {data:rows,error} = await db
+  .from('game_players')
+  .select('player_id,commander_id')
+  .eq('game_id',gameId);
+
+ if(error){
+  details.textContent = 'Could not load game details: '+error.message;
+  return;
+ }
+
+ if(!rows || rows.length === 0){
+  details.textContent = 'No player details found for this game.';
+  return;
+ }
+
+ const commanderIds = [...new Set(
+  rows.map(r=>r.commander_id).filter(Boolean)
+ )];
+
+ let commanders = [];
+
+ if(commanderIds.length){
+
+  const result = await db
+   .from('commanders')
+   .select('id,name')
+   .in('id',commanderIds);
+
+  if(result.error){
+   details.textContent = 'Could not load commanders: '+result.error.message;
+   return;
+  }
+
+  commanders = result.data || [];
+ }
+
+ const gamePlayers = rows.map(row=>{
+
+  const player = players.find(p=>p.id === row.player_id);
+  const commander = commanders.find(c=>c.id === row.commander_id);
+
+  return {
+   player:player?.display_name || 'Unknown player',
+   commander:commander?.name || 'Unknown commander'
+  };
+
+ });
+
+ details.innerHTML = '<strong>Players and commanders</strong>' +
+  gamePlayers.map(p=>`
+   <div class="player">
+    <strong>${escapeHtml(p.player)}</strong><br>
+    <small>Commander: <span class="deck-name">${escapeHtml(p.commander)}</span></small>
+   </div>
+  `).join('');
+
+ details.dataset.loaded = 'true';
 }
 
 
@@ -532,3 +739,4 @@ db.auth.getSession().then(({data,error})=>{
 
 </body>
 </html>
+```
