@@ -775,6 +775,38 @@ db.auth.onAuthStateChange((event,session)=>{
 });
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('PWA worker:',err)));
 db.auth.getSession().then(({data,error})=>{if(error){console.error(error);return}if(data.session)start()});
+
+let deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+});
+
+window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    alert('Commander League has been installed successfully!');
+});
+
+async function installCommanderLeague() {
+    const isAppleDevice =
+        /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    if (isAppleDevice) {
+        alert('To install Commander League on your iPhone or iPad:\n\n1. Tap the Share button in Safari.\n2. Scroll down and select Add to Home Screen.\n3. Tap Add.\n\nCommander League will then appear on your Home Screen like an app.');
+        return;
+    }
+
+    if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const result = await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        return;
+    }
+
+    alert('To install Commander League:\n\nAndroid: Open the browser menu (three dots) and select Install app or Add to Home screen.\n\nComputer: Look for the install icon in the address bar.');
+}
 </script>
 </body>
 </html>
