@@ -508,8 +508,10 @@ function closeEditGame(){document.getElementById('editGamePanel').classList.add(
 function editParticipantRow(playerId='',commanderId=''){
  const wrap=document.getElementById('editParticipants'),row=document.createElement('div');row.className='player form-grid';
  const player=document.createElement('select');player.className='edit-player';player.innerHTML='<option value="">Choose player</option>'+players.map(p=>`<option value="${p.id}">${escapeHtml(p.display_name)}</option>`).join('');player.value=playerId;
- const commander=document.createElement('input');commander.className='edit-commander';commander.placeholder='Commander played';commander.value=commanderId?commanderName(commanderId):'';
- row.append(player,commander);wrap.append(row);
+ const existing=commanderId?commanderName(commanderId).split(' // '):[];
+ const commander1=document.createElement('input');commander1.className='edit-commander';commander1.placeholder='Commander 1';commander1.value=existing[0]||'';
+ const commander2=document.createElement('input');commander2.className='edit-commander';commander2.placeholder='Commander 2 (optional)';commander2.value=existing[1]||'';
+ row.append(player,commander1,commander2);wrap.append(row);
 }
 async function openEditGame(id){
  if(!isOrganiser)return;
@@ -523,7 +525,7 @@ async function openEditGame(id){
  const votesSubmitted=!voteError&&Number(voteData?.submissions||0)>0;
  document.getElementById('editParticipants').innerHTML='<h3>Players and commanders</h3>';
  if(votesSubmitted){document.getElementById('editVoteWarning').textContent='Votes have already been submitted for this game, so its player list and commanders are locked to protect the anonymous voting results. You can still correct the date, session name, season and winner.';document.getElementById('editParticipants').innerHTML+='<p class="muted">'+rows.map(r=>`${escapeHtml(playerName(r.player_id))} — ${escapeHtml(commanderName(r.commander_id))}`).join('<br>')+'</p>';}
- else{document.getElementById('editVoteWarning').textContent='You can change the players and commanders. At least two different players must be included.';rows.forEach(r=>editParticipantRow(r.player_id,r.commander_id));document.getElementById('editParticipants').insertAdjacentHTML('beforeend','<button type="button" class="secondary" onclick="editParticipantRow()">＋ Add player</button>');}
+ else{document.getElementById('editVoteWarning').textContent='You can change the players and commanders. Each player can have one commander or a partner pair. At least two different players must be included.';rows.forEach(r=>editParticipantRow(r.player_id,r.commander_id));document.getElementById('editParticipants').insertAdjacentHTML('beforeend','<button type="button" class="secondary" onclick="editParticipantRow()">＋ Add player</button>');}
  message('editGameMessage','');panel.classList.remove('hidden');panel.scrollIntoView({behavior:'smooth',block:'start'});
  panel.dataset.lockParticipants=votesSubmitted?'true':'false';
 }
@@ -535,8 +537,12 @@ async function saveEditedGame(){
  const participantsLocked=document.getElementById('editGamePanel').dataset.lockParticipants==='true';
  let entries=[];
  if(!participantsLocked){
-  entries=[...document.querySelectorAll('#editParticipants .edit-player')].map((el,i)=>({player_id:el.value,commander:document.querySelectorAll('#editParticipants .edit-commander')[i]?.value.trim()||''}));
-  if(entries.length<2||entries.some(x=>!x.player_id||!x.commander)){message('editGameMessage','Add at least two players and a commander for each.');return}
+  entries=[...document.querySelectorAll('#editParticipants .edit-player')].map((el,i)=>{
+   const inputs=[...document.querySelectorAll('#editParticipants .edit-commander')];
+   const first=inputs[i*2]?.value.trim()||'',second=inputs[i*2+1]?.value.trim()||'';
+   return {player_id:el.value,commanders:[first,second].filter(Boolean)};
+  });
+  if(entries.length<2||entries.some(x=>!x.player_id||x.commanders.length<1||x.commanders.length>2)){message('editGameMessage','Add at least two players and enter one or two commanders for each.');return}
   if(new Set(entries.map(x=>x.player_id)).size!==entries.length){message('editGameMessage','Each player can only appear once in a game.');return}
   if(!entries.some(x=>x.player_id===winner)){message('editGameMessage','The winner must be one of the players in this game.');return}
  }
@@ -544,6 +550,7 @@ async function saveEditedGame(){
  try{
   let participants=null;
   if(!participantsLocked){
+   entries=entries.map(e=>({...e,commander:e.commanders.join(' // ')}));
    for(const e of entries){const {error}=await db.from('commanders').upsert({name:e.commander},{onConflict:'name',ignoreDuplicates:true});if(error)throw error}
    const names=[...new Set(entries.map(x=>x.commander))],{data:cd,error:ce}=await db.from('commanders').select('id,name').in('name',names);if(ce)throw ce;
    participants=entries.map(e=>({player_id:e.player_id,commander_id:cd.find(c=>c.name===e.commander)?.id}));
