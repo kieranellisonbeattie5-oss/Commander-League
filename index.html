@@ -362,6 +362,38 @@ th{color:var(--accent)}
 #trackerBoard .life-change-negative{color:#ff8585}
 @keyframes life-change-float{0%{opacity:0;transform:translateY(7px) scale(.85)}15%{opacity:1;transform:translateY(0) scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-22px) scale(1.05)}}
 
+
+
+/* Landscape-first seating layouts for five and six players. */
+#trackerBoard .tracker-player{position:relative}
+#trackerBoard .tracker-dead-mark{position:absolute;z-index:12;top:5px;right:7px;font-size:clamp(25px,5vh,42px);line-height:1;filter:drop-shadow(0 2px 4px #000);pointer-events:none}
+#trackerBoard .tracker-player.is-eliminated{border-color:#d7d0d0!important;box-shadow:inset 0 0 0 2px #ffffff35,0 0 12px #0008}
+@media(max-width:700px) and (orientation:landscape){
+ #trackerBoard:has(.tracker-player:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:4px}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .tracker-player{grid-column:auto;grid-row:auto;width:auto;min-width:0;min-height:0;transform:none!important;padding:3px;gap:1px}
+ /* Four players form a 2x2 block; player five fills the full-height right-hand column. */
+ #trackerBoard:has(.tracker-player:nth-child(5):last-child) .tracker-player:nth-child(1){grid-column:1;grid-row:1;transform:rotate(180deg)!important}
+ #trackerBoard:has(.tracker-player:nth-child(5):last-child) .tracker-player:nth-child(2){grid-column:2;grid-row:1;transform:rotate(180deg)!important}
+ #trackerBoard:has(.tracker-player:nth-child(5):last-child) .tracker-player:nth-child(3){grid-column:1;grid-row:2}
+ #trackerBoard:has(.tracker-player:nth-child(5):last-child) .tracker-player:nth-child(4){grid-column:2;grid-row:2}
+ #trackerBoard:has(.tracker-player:nth-child(5):last-child) .tracker-player:nth-child(5){grid-column:3;grid-row:1 / span 2;transform:none!important}
+ /* Six players use three columns and two rows. */
+ #trackerBoard:has(.tracker-player:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+ #trackerBoard:has(.tracker-player:nth-child(6):last-child) .tracker-player:nth-child(-n+3){transform:rotate(180deg)!important}
+ #trackerBoard:has(.tracker-player:nth-child(6):last-child) .tracker-player:nth-child(n+4){transform:none!important}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .life-total-row .life-total{font-size:clamp(24px,6vh,42px)}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .life-step{flex-basis:22px;width:22px;height:24px;font-size:15px}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .tracker-player-tools{min-height:20px;padding:1px}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .tracker-compact-damage{width:17px;height:16px;font-size:8px}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .tracker-panel-hint{font-size:7px}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .tracker-player-head h3{font-size:9px}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .tracker-note{font-size:8px}
+}
+/* Portrait is deliberately not used for live games; ask the player to rotate. */
+@media(max-width:700px) and (orientation:portrait){
+ #liveTracker:not(.hidden)::after{content:'↻  Please rotate your device to landscape';position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:28px;text-align:center;background:#10121b;color:#fff;font-size:clamp(20px,6vw,30px);font-weight:900;line-height:1.4}
+}
+
 </style>
 </head>
 <body>
@@ -983,6 +1015,7 @@ function addTrackerPlayer(){
 }
 function renumberTrackerPlayers(){[...document.querySelectorAll('#trackerSetupPlayers .card')].forEach((r,i)=>r.querySelector('strong').textContent=`Player ${i+1}`)}
 async function launchTracker(){
+ requestLandscapeOrientation();
  await canonicalizeCommanderInputs('#trackerSetupPlayers .tp-commander1, #trackerSetupPlayers .tp-commander2');
  const rows=[...document.querySelectorAll('#trackerSetupPlayers .card')];
  const entries=rows.map(r=>({id:r.querySelector('.tp-player').value,c1:r.querySelector('.tp-commander1').value.trim(),c2:r.querySelector('.tp-commander2').value.trim()}));
@@ -992,6 +1025,17 @@ async function launchTracker(){
  trackerPlayers=entries.map((x,i)=>({player_id:x.id,name:playerName(x.id),commanders:[x.c1,...(x.c2?[x.c2]:[])],life:40,poison:0,damage:{},color:trackerPalette[i%trackerPalette.length]}));
  trackerPlayers.forEach((p,i)=>trackerPlayers.forEach((q,j)=>{if(i!==j)q.commanders.forEach((name,k)=>p.damage[q.player_id+'_'+k]=0)}));
  trackerSessionName=document.getElementById('trackerSession').value.trim();trackerHistory=[];trackerPanelOpen={};trackerDamageOpen={};renderTracker();show('liveTracker');
+}
+function requestLandscapeOrientation(){
+ try{
+  if(screen.orientation&&typeof screen.orientation.lock==='function'){
+   const result=screen.orientation.lock('landscape');
+   if(result&&typeof result.catch==='function')result.catch(()=>{});
+  }
+ }catch(e){}
+}
+function trackerPlayerIsDead(p){
+ return p.life<=0||p.poison>=10||Object.values(p.damage||{}).some(value=>(Number(value)||0)>=21);
 }
 function trackerSnapshot(){trackerHistory.push(JSON.stringify(trackerPlayers));if(trackerHistory.length>100)trackerHistory.shift()}
 let lifeHoldTimer=null;
@@ -1044,6 +1088,7 @@ function renderTracker(){
   const opponents=trackerPlayers.filter(q=>q.player_id!==p.player_id);
   const totalDamage=Object.values(p.damage).reduce((a,b)=>a+(Number(b)||0),0);
   const toolsOpen=!!trackerPanelOpen[i];
+  const isDead=trackerPlayerIsDead(p);
   const compactDamage=opponents.slice(0,3).map(q=>q.commanders.map((commander,k)=>{
    const amount=Number(p.damage[q.player_id+'_'+k])||0;
    return `<span class="tracker-compact-damage" style="--damage-player-colour:${q.color||'#7654a8'}" title="${escapeHtml(q.name)} — ${escapeHtml(commander)}">${amount}</span>`;
@@ -1052,7 +1097,8 @@ function renderTracker(){
    const key=q.player_id+'_'+k;
    return `<div class="damage-row"><span class="damage-source-name">${escapeHtml(q.name)} — <strong>${escapeHtml(commander)}</strong></span><div class="tracker-damage-controls"><button type="button" class="remove-damage" aria-label="Remove one commander damage" onclick="changeDamage(${i},'${key}',-1)">−</button><strong>${Number(p.damage[key])||0}</strong><button type="button" aria-label="Add one commander damage" onclick="changeDamage(${i},'${key}',1)">＋</button></div></div>`;
   }).join('')).join('');
-  return `<article class="tracker-player" style="--player-colour:${p.color||'#7654a8'}">
+  return `<article class="tracker-player ${isDead?'is-eliminated':''}" style="--player-colour:${p.color||'#7654a8'}">
+   ${isDead?'<span class="tracker-dead-mark" role="img" aria-label="Eliminated" title="Eliminated">☠️</span>':''}
    <div class="tracker-player-head"><h3>${escapeHtml(p.name)}</h3><div class="tracker-colour-control"><label for="tracker-colour-${i}">Player colour</label><input id="tracker-colour-${i}" type="color" value="${p.color||'#7654a8'}" aria-label="Choose colour for ${escapeHtml(p.name)}" onchange="setTrackerPlayerColor(${i},this.value)"></div></div>
    <div class="tracker-note">${p.commanders.map(escapeHtml).join(' &amp; ')}</div>
    <div class="life-total-row"><button type="button" class="life-step life-minus" aria-label="Decrease life" onpointerdown="startLifeHold(event,${i},-1)" onpointerup="endLifeHold()" onpointercancel="endLifeHold()" onpointerleave="endLifeHold()" onclick="handleLifeTap(${i},-1)">−</button><div class="life-total">${p.life}</div><button type="button" class="life-step life-plus" aria-label="Increase life" onpointerdown="startLifeHold(event,${i},1)" onpointerup="endLifeHold()" onpointercancel="endLifeHold()" onpointerleave="endLifeHold()" onclick="handleLifeTap(${i},1)">＋</button></div>
