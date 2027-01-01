@@ -322,6 +322,12 @@ th{color:var(--accent)}
 @media(max-width:700px){#trackerBoard .life-total-row .life-total{font-size:clamp(40px,11vw,64px)}#trackerBoard .life-step{flex-basis:30px;width:30px;height:30px;font-size:20px}}
 @media(orientation:landscape) and (max-height:700px){#trackerBoard .life-total-row .life-total{font-size:clamp(30px,8vh,54px)}#trackerBoard .life-step{flex-basis:28px;width:28px;height:28px;font-size:18px}}
 
+
+/* Fast life controls: prevent double-tap zoom and make +/- bars fill the life number height. */
+#trackerBoard button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#trackerBoard .life-step{height:100%;min-height:0;align-self:stretch;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#trackerBoard .life-total-row{align-items:stretch}
+
 </style>
 </head>
 <body>
@@ -954,7 +960,17 @@ async function launchTracker(){
  trackerSessionName=document.getElementById('trackerSession').value.trim();trackerHistory=[];trackerPanelOpen={};trackerDamageOpen={};renderTracker();show('liveTracker');
 }
 function trackerSnapshot(){trackerHistory.push(JSON.stringify(trackerPlayers));if(trackerHistory.length>100)trackerHistory.shift()}
-function changeLife(i,delta){trackerSnapshot();trackerPlayers[i].life+=delta;renderTracker()}
+let lifeHoldTimer=null;
+let lifeHoldTriggered=false;
+let lifeHoldSuppressTimer=null;
+function startLifeHold(event,i,delta){
+ if(event&&event.button!==undefined&&event.button!==0)return;
+ clearTimeout(lifeHoldTimer);lifeHoldTriggered=false;
+ lifeHoldTimer=setTimeout(()=>{lifeHoldTriggered=true;clearTimeout(lifeHoldSuppressTimer);lifeHoldSuppressTimer=setTimeout(()=>{lifeHoldTriggered=false},800);changeLife(i,delta*10)},2000);
+}
+function endLifeHold(){clearTimeout(lifeHoldTimer);lifeHoldTimer=null}
+function handleLifeTap(i,delta){if(lifeHoldTriggered){lifeHoldTriggered=false;return}changeLife(i,delta)}
+function changeLife(i,delta){if(!trackerPlayers[i])return;trackerSnapshot();trackerPlayers[i].life+=delta;renderTracker()}
 function setTrackerPlayerColor(i,color){trackerSnapshot();trackerPlayers[i].color=color;renderTracker()}
 function changePoison(i,delta){trackerSnapshot();trackerPlayers[i].poison=Math.max(0,trackerPlayers[i].poison+delta);renderTracker()}
 function changeDamage(i,opponentId,delta){const current=Number(trackerPlayers[i]?.damage[opponentId])||0;setCommanderDamage(i,opponentId,current+delta)}
@@ -978,7 +994,7 @@ function renderTracker(){
   return `<article class="tracker-player" style="--player-colour:${p.color||'#7654a8'}">
    <div class="tracker-player-head"><h3>${escapeHtml(p.name)}</h3><div class="tracker-colour-control"><label for="tracker-colour-${i}">Player colour</label><input id="tracker-colour-${i}" type="color" value="${p.color||'#7654a8'}" aria-label="Choose colour for ${escapeHtml(p.name)}" onchange="setTrackerPlayerColor(${i},this.value)"></div></div>
    <div class="tracker-note">${p.commanders.map(escapeHtml).join(' &amp; ')}</div>
-   <div class="life-total-row"><button type="button" class="life-step life-minus" aria-label="Decrease life" onclick="changeLife(${i},-1)">−</button><div class="life-total">${p.life}</div><button type="button" class="life-step life-plus" aria-label="Increase life" onclick="changeLife(${i},1)">＋</button></div>
+   <div class="life-total-row"><button type="button" class="life-step life-minus" aria-label="Decrease life" onpointerdown="startLifeHold(event,${i},-1)" onpointerup="endLifeHold()" onpointercancel="endLifeHold()" onpointerleave="endLifeHold()" onclick="handleLifeTap(${i},-1)">−</button><div class="life-total">${p.life}</div><button type="button" class="life-step life-plus" aria-label="Increase life" onpointerdown="startLifeHold(event,${i},1)" onpointerup="endLifeHold()" onpointercancel="endLifeHold()" onpointerleave="endLifeHold()" onclick="handleLifeTap(${i},1)">＋</button></div>
    <button type="button" class="tracker-player-tools ${toolsOpen?'is-open':''}" aria-expanded="${toolsOpen}" onclick="toggleTrackerTools(${i})">
     ${toolsOpen?`<span class="tracker-panel-title">Commander damage &amp; poison</span><span class="tracker-panel-close">Done ✓</span>`:`<span class="tracker-compact-damage-list">${compactDamage}</span><span class="tracker-panel-hint">Damage / Poison</span>`}
    </button>
