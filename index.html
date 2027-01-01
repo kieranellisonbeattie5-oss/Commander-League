@@ -110,6 +110,11 @@ th{color:var(--accent)}
 
 /* Commander table life tracker */
 .tracker-setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.tracker-count-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.tracker-count-choice{min-height:76px;font-size:25px;font-weight:800;border:2px solid #8066a1;border-radius:12px;background:linear-gradient(145deg,#30243e,#1c1927);color:#fff4d1}
+.tracker-count-choice span{display:block;font-size:11px;font-weight:500;color:#d2c5e3;margin-top:3px}
+.tracker-count-choice:focus-visible{outline:3px solid #f4d78c;outline-offset:3px}
+.tracker-setup-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .tracker-board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
 .tracker-player{background:linear-gradient(145deg,color-mix(in srgb,var(--player-colour,#7654a8) 25%,#171622),#171622);border:2px solid var(--player-colour,#7654a8);border-radius:14px;padding:10px;min-width:0;display:flex;flex-direction:column;gap:6px;overflow:hidden}
 .tracker-player-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
@@ -366,8 +371,10 @@ th{color:var(--accent)}
 
 /* Landscape-first seating layouts for five and six players. */
 #trackerBoard .tracker-player{position:relative}
-#trackerBoard .tracker-dead-mark{position:absolute;z-index:12;top:5px;right:7px;font-size:clamp(25px,5vh,42px);line-height:1;filter:drop-shadow(0 2px 4px #000);pointer-events:none}
+#trackerBoard .tracker-dead-mark{display:none}
+#trackerBoard .tracker-dead-overlay{position:absolute;z-index:12;inset:0;display:flex;align-items:center;justify-content:center;background:#100d18c9;border:1px solid #ffffff45;border-radius:8px;font-size:clamp(38px,10vh,76px);line-height:1;filter:drop-shadow(0 2px 4px #000);pointer-events:none}
 #trackerBoard .tracker-player.is-eliminated{border-color:#d7d0d0!important;box-shadow:inset 0 0 0 2px #ffffff35,0 0 12px #0008}
+@media(max-width:700px) and (orientation:landscape){#liveTracker:has(#trackerBoard .tracker-player:nth-child(5):last-child) .tracker-center-menu{left:33.333%;top:50%}}
 @media(max-width:700px) and (orientation:landscape){
  #trackerBoard:has(.tracker-player:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:4px}
  #trackerBoard:has(.tracker-player:nth-child(5)) .tracker-player{grid-column:auto;grid-row:auto;width:auto;min-width:0;min-height:0;transform:none!important;padding:3px;gap:1px}
@@ -441,7 +448,7 @@ th{color:var(--accent)}
  </div>
  <nav id="mainNav">
   <button onclick="show('overview')">Overview</button>
-  <button class="nav-extra" onclick="show('trackerSetup')">❤️ Life Tracker</button>
+  <button class="nav-extra" onclick="openTrackerSetup()">❤️ Life Tracker</button>
   <button id="recordNav" onclick="show('record')">Record game</button>
   <button onclick="show('leaderboard')">Players</button>
   <button onclick="show('decks')">Decks</button>
@@ -457,7 +464,7 @@ th{color:var(--accent)}
  <section id="overview" class="card">
   <h2>Welcome to the battlefield</h2><p>Record your games, track your commanders and see who's leading the league.</p>
   <button id="recordQuick" onclick="show('record')">＋ Record a game</button>
-  <button onclick="show('trackerSetup')">❤️ Start a Commander game</button>
+  <button onclick="openTrackerSetup()">❤️ Start a Commander game</button>
   <h3>Your player photo</h3><div id="ownPhotoEditor" class="photo-editor"><p class="muted">Link your account to a player record to upload a profile photo.</p></div><h3>Current season leaders</h3><div id="overviewLeaders">Loading...</div>
  </section>
  <section id="record" class="card hidden">
@@ -494,10 +501,26 @@ th{color:var(--accent)}
  </section>
  <section id="trackerSetup" class="card hidden">
   <h2>❤️ Start a Commander game</h2>
-  <p class="muted">Set up a pod of 2–6 players. Each player can enter one commander or a partner pair. Starting life is 40.</p>
-  <label>Game / session name (optional)</label><input id="trackerSession" placeholder="Friday Commander night">
-  <div id="trackerSetupPlayers"></div>
-  <div class="inline-actions"><button class="secondary" onclick="addTrackerPlayer()">＋ Add player</button><button onclick="launchTracker()">Start game</button></div>
+  <div id="trackerPlayerCountScreen">
+   <h3>Choose how many players?</h3>
+   <p class="muted">Select the number of players taking part. You can then enter each player's name and commander.</p>
+   <div class="tracker-count-choices" role="group" aria-label="Choose player count">
+    <button type="button" class="tracker-count-choice" onclick="chooseTrackerPlayerCount(1)">1<span>Player</span></button>
+    <button type="button" class="tracker-count-choice" onclick="chooseTrackerPlayerCount(2)">2<span>Players</span></button>
+    <button type="button" class="tracker-count-choice" onclick="chooseTrackerPlayerCount(3)">3<span>Players</span></button>
+    <button type="button" class="tracker-count-choice" onclick="chooseTrackerPlayerCount(4)">4<span>Players</span></button>
+    <button type="button" class="tracker-count-choice" onclick="chooseTrackerPlayerCount(5)">5<span>Players</span></button>
+    <button type="button" class="tracker-count-choice" onclick="chooseTrackerPlayerCount(6)">6<span>Players</span></button>
+   </div>
+  </div>
+  <div id="trackerPlayerDetailsScreen" hidden>
+   <div class="tracker-setup-actions"><button type="button" class="secondary" onclick="backToTrackerPlayerCount()">← Change player count</button></div>
+   <h3 id="trackerSetupCountTitle">Player details</h3>
+   <p class="muted">Choose each player's name and enter their commander. Each player can have one commander or a partner pair. Starting life is 40.</p>
+   <label>Game / session name (optional)</label><input id="trackerSession" placeholder="Friday Commander night">
+   <div id="trackerSetupPlayers"></div>
+   <div class="tracker-setup-actions"><button type="button" onclick="launchTracker()">Start game</button></div>
+  </div>
   <p id="trackerSetupMessage" class="muted" aria-live="polite"></p>
  </section>
  <section id="liveTracker" class="card hidden">
@@ -1006,11 +1029,22 @@ async function renamePlayer(id){const p=allPlayers.find(x=>x.id===id),name=promp
 async function togglePlayer(id,active){const {error}=await db.from('players').update({is_active:!active}).eq('id',id);if(error){alert(error.message);return}await loadData()}
 
 // Live multiplayer Commander tracker. The host's device runs the table; finish uploads one canonical league result.
-let trackerPlayers=[],trackerHistory=[],trackerSessionName='',trackerPanelOpen={},trackerDamageOpen={};
+let trackerPlayers=[],trackerHistory=[],trackerSessionName='',trackerPanelOpen={},trackerDamageOpen={},trackerSelectedCount=0;
+function openTrackerSetup(){trackerSelectedCount=0;document.getElementById('trackerSetupPlayers').innerHTML='';document.getElementById('trackerSession').value='';document.getElementById('trackerPlayerDetailsScreen').hidden=true;document.getElementById('trackerPlayerCountScreen').hidden=false;document.getElementById('trackerSetupMessage').textContent='';show('trackerSetup')}
+function chooseTrackerPlayerCount(count){
+ trackerSelectedCount=Math.max(1,Math.min(6,Number(count)||1));
+ const wrap=document.getElementById('trackerSetupPlayers');wrap.innerHTML='';
+ document.getElementById('trackerSetupMessage').textContent='';
+ document.getElementById('trackerSetupCountTitle').textContent=`Enter details for ${trackerSelectedCount} player${trackerSelectedCount===1?'':'s'}`;
+ for(let i=0;i<trackerSelectedCount;i++)addTrackerPlayer();
+ document.getElementById('trackerPlayerCountScreen').hidden=true;
+ document.getElementById('trackerPlayerDetailsScreen').hidden=false;
+}
+function backToTrackerPlayerCount(){document.getElementById('trackerPlayerDetailsScreen').hidden=true;document.getElementById('trackerPlayerCountScreen').hidden=false;}
 function addTrackerPlayer(){
- const wrap=document.getElementById('trackerSetupPlayers');if(wrap.children.length>=6){message('trackerSetupMessage','A Commander pod can have a maximum of six players.');return}
+ const wrap=document.getElementById('trackerSetupPlayers');if(wrap.children.length>=trackerSelectedCount||wrap.children.length>=6)return
  const i=wrap.children.length, row=document.createElement('div');row.className='card';row.style.margin='8px 0';
- row.innerHTML=`<strong>Player ${i+1}</strong><label>Player</label><select class="tp-player"><option value="">Choose player</option>${players.map(p=>`<option value="${p.id}">${escapeHtml(p.display_name)}</option>`).join('')}</select><label>Commander</label><input class="tp-commander1" maxlength="100" placeholder="Commander name"><label>Second commander (optional)</label><input class="tp-commander2" maxlength="100" placeholder="Partner / background commander"><button class="danger" type="button" onclick="this.parentElement.remove();renumberTrackerPlayers()">Remove player</button>`;
+ row.innerHTML=`<strong>Player ${i+1}</strong><label>Player</label><select class="tp-player"><option value="">Choose player</option>${players.map(p=>`<option value="${p.id}">${escapeHtml(p.display_name)}</option>`).join('')}</select><label>Commander</label><input class="tp-commander1" maxlength="100" placeholder="Commander name"><label>Second commander (optional)</label><input class="tp-commander2" maxlength="100" placeholder="Partner / background commander">`;
  wrap.append(row);wireCommanderAutocomplete(row.querySelector('.tp-commander1'));wireCommanderAutocomplete(row.querySelector('.tp-commander2'));renumberTrackerPlayers();
 }
 function renumberTrackerPlayers(){[...document.querySelectorAll('#trackerSetupPlayers .card')].forEach((r,i)=>r.querySelector('strong').textContent=`Player ${i+1}`)}
@@ -1019,7 +1053,7 @@ async function launchTracker(){
  await canonicalizeCommanderInputs('#trackerSetupPlayers .tp-commander1, #trackerSetupPlayers .tp-commander2');
  const rows=[...document.querySelectorAll('#trackerSetupPlayers .card')];
  const entries=rows.map(r=>({id:r.querySelector('.tp-player').value,c1:r.querySelector('.tp-commander1').value.trim(),c2:r.querySelector('.tp-commander2').value.trim()}));
- if(entries.length<2||entries.length>6||entries.some(x=>!x.id||!x.c1)){message('trackerSetupMessage','Choose 2–6 players and enter at least one commander for everyone.');return}
+ if(entries.length!==trackerSelectedCount||entries.length<1||entries.length>6||entries.some(x=>!x.id||!x.c1)){message('trackerSetupMessage','Choose a player and enter at least one commander for every player.');return}
  if(new Set(entries.map(x=>x.id)).size!==entries.length){message('trackerSetupMessage','Each player can only be selected once.');return}
  const trackerPalette=['#7654a8','#2676b8','#25865b','#b34e58','#b8862f','#287f89'];
  trackerPlayers=entries.map((x,i)=>({player_id:x.id,name:playerName(x.id),commanders:[x.c1,...(x.c2?[x.c2]:[])],life:40,poison:0,damage:{},color:trackerPalette[i%trackerPalette.length]}));
@@ -1044,7 +1078,7 @@ let lifeHoldSuppressTimer=null;
 function startLifeHold(event,i,delta){
  if(event&&event.button!==undefined&&event.button!==0)return;
  clearTimeout(lifeHoldTimer);lifeHoldTriggered=false;
- lifeHoldTimer=setTimeout(()=>{lifeHoldTriggered=true;clearTimeout(lifeHoldSuppressTimer);lifeHoldSuppressTimer=setTimeout(()=>{lifeHoldTriggered=false},800);changeLife(i,delta*10)},2000);
+ lifeHoldTimer=setTimeout(()=>{lifeHoldTriggered=true;clearTimeout(lifeHoldSuppressTimer);lifeHoldSuppressTimer=setTimeout(()=>{lifeHoldTriggered=false},800);changeLife(i,delta*10)},1000);
 }
 function endLifeHold(){clearTimeout(lifeHoldTimer);lifeHoldTimer=null}
 function handleLifeTap(i,delta){if(lifeHoldTriggered){lifeHoldTriggered=false;return}changeLife(i,delta)}
@@ -1098,10 +1132,9 @@ function renderTracker(){
    return `<div class="damage-row"><span class="damage-source-name">${escapeHtml(q.name)} — <strong>${escapeHtml(commander)}</strong></span><div class="tracker-damage-controls"><button type="button" class="remove-damage" aria-label="Remove one commander damage" onclick="changeDamage(${i},'${key}',-1)">−</button><strong>${Number(p.damage[key])||0}</strong><button type="button" aria-label="Add one commander damage" onclick="changeDamage(${i},'${key}',1)">＋</button></div></div>`;
   }).join('')).join('');
   return `<article class="tracker-player ${isDead?'is-eliminated':''}" style="--player-colour:${p.color||'#7654a8'}">
-   ${isDead?'<span class="tracker-dead-mark" role="img" aria-label="Eliminated" title="Eliminated">☠️</span>':''}
    <div class="tracker-player-head"><h3>${escapeHtml(p.name)}</h3><div class="tracker-colour-control"><label for="tracker-colour-${i}">Player colour</label><input id="tracker-colour-${i}" type="color" value="${p.color||'#7654a8'}" aria-label="Choose colour for ${escapeHtml(p.name)}" onchange="setTrackerPlayerColor(${i},this.value)"></div></div>
    <div class="tracker-note">${p.commanders.map(escapeHtml).join(' &amp; ')}</div>
-   <div class="life-total-row"><button type="button" class="life-step life-minus" aria-label="Decrease life" onpointerdown="startLifeHold(event,${i},-1)" onpointerup="endLifeHold()" onpointercancel="endLifeHold()" onpointerleave="endLifeHold()" onclick="handleLifeTap(${i},-1)">−</button><div class="life-total">${p.life}</div><button type="button" class="life-step life-plus" aria-label="Increase life" onpointerdown="startLifeHold(event,${i},1)" onpointerup="endLifeHold()" onpointercancel="endLifeHold()" onpointerleave="endLifeHold()" onclick="handleLifeTap(${i},1)">＋</button></div>
+   <div class="life-total-row"><button type="button" class="life-step life-minus" aria-label="Decrease life" onpointerdown="startLifeHold(event,${i},-1)" onpointerup="endLifeHold()" onpointercancel="endLifeHold()" onpointerleave="endLifeHold()" onclick="handleLifeTap(${i},-1)">−</button><div class="life-total">${p.life}</div><button type="button" class="life-step life-plus" aria-label="Increase life" onpointerdown="startLifeHold(event,${i},1)" onpointerup="endLifeHold()" onpointercancel="endLifeHold()" onpointerleave="endLifeHold()" onclick="handleLifeTap(${i},1)">＋</button>${isDead?'<div class="tracker-dead-overlay" role="img" aria-label="Eliminated">☠️</div>':''}</div>
    <button type="button" class="tracker-player-tools ${toolsOpen?'is-open':''}" aria-expanded="${toolsOpen}" onclick="toggleTrackerTools(${i})">
     ${toolsOpen?`<span class="tracker-panel-title">Commander damage &amp; poison</span><span class="tracker-panel-close">Done ✓</span>`:`<span class="tracker-compact-damage-list">${compactDamage}</span><span class="tracker-panel-hint">Damage / Poison</span>`}
    </button>
@@ -1136,12 +1169,9 @@ async function finishTrackerGame(){
   const payload={session_name:trackerSessionName||null,winner_player_id:winner,players:trackerPlayers.map(p=>({player_id:p.player_id,commander_names:p.commanders,life:p.life,poison:p.poison,commander_damage:p.damage}))};
   const {data,error}=await db.rpc('submit_commander_game',{p_season_id:seasonId,p_session_name:payload.session_name,p_winner_player_id:winner,p_players:payload.players});if(error)throw error;
   message('trackerFinishMessage','Game uploaded successfully! It is now in the league history.');
-  await loadData();setTimeout(()=>{trackerPlayers=[];trackerHistory=[];document.getElementById('trackerSetupPlayers').innerHTML='';document.getElementById('trackerSession').value='';addTrackerPlayer();addTrackerPlayer();show('overview')},1100);
+  await loadData();setTimeout(()=>{trackerPlayers=[];trackerHistory=[];trackerSelectedCount=0;document.getElementById('trackerSetupPlayers').innerHTML='';document.getElementById('trackerSession').value='';document.getElementById('trackerPlayerDetailsScreen').hidden=true;document.getElementById('trackerPlayerCountScreen').hidden=false;show('overview')},1100);
  }catch(e){message('trackerFinishMessage','Upload failed: '+e.message+' — your game is still on this screen; please retry.')}finally{button.disabled=false}
 }
-// Create two initial setup slots when the authenticated app starts.
-const originalStart=start;
-start=async function(){await originalStart();if(currentUser&&document.getElementById('trackerSetupPlayers')&&!document.getElementById('trackerSetupPlayers').children.length){addTrackerPlayer();addTrackerPlayer()}};
 
 db.auth.onAuthStateChange((event,session)=>{
  if(event==='PASSWORD_RECOVERY'){
