@@ -24,7 +24,9 @@ button.danger{background:#8b394b}
 button:disabled{opacity:.5;cursor:not-allowed}
 .header-actions{display:flex;align-items:center;gap:10px}.header-actions button{width:auto;margin:0}
 nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:14px 0}
-nav button{margin:0;padding:10px 8px;min-width:0}
+nav button{margin:0;padding:10px 8px;min-width:0;background:#403451!important;border:1px solid #725b91!important;color:#f4efff!important}
+nav button:hover,nav button:focus{background:#514064!important;border-color:#a88acb!important}
+nav button.nav-extra{background:#403451!important;border:1px solid #725b91!important}
 .stat{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
 .stat div,.profile-stat div{background:var(--panel2);padding:13px;border-radius:10px;text-align:center}
 .stat strong,.profile-stat strong{display:block;font-size:24px;color:var(--accent)}
@@ -106,7 +108,7 @@ th{color:var(--accent)}
 /* Commander table life tracker */
 .tracker-setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .tracker-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px}
-.tracker-player{background:linear-gradient(145deg,#30283f,#171622);border:2px solid #7654a8;border-radius:15px;padding:13px;min-width:0}
+.tracker-player{background:linear-gradient(145deg,color-mix(in srgb,var(--player-colour,#7654a8) 24%,#171622),#171622);border:3px solid var(--player-colour,#7654a8);border-radius:15px;padding:13px;min-width:0}.tracker-colour-control{display:flex;align-items:center;gap:8px;margin:4px 0 8px}.tracker-colour-control label{margin:0;flex:1}.tracker-colour-control input[type=color]{width:48px;height:36px;min-height:36px;padding:2px;margin:0;cursor:pointer}.damage-source{display:flex;align-items:center;gap:6px}.damage-source-name{min-width:0;overflow-wrap:anywhere}
 .tracker-player h3{margin:0 0 5px;font-size:18px}.life-total{font-size:56px;font-weight:800;text-align:center;color:#fff4d1;line-height:1.2;font-variant-numeric:tabular-nums}
 .life-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.life-actions button{font-size:24px;min-height:54px;margin:4px 0}
 .tracker-small{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tracker-small button{margin:3px 0}.damage-row{display:grid;grid-template-columns:1fr 62px 38px;gap:5px;align-items:center;margin:5px 0}.damage-row input{margin:0;min-height:37px;padding:6px}.damage-row button{margin:0;min-height:37px;padding:5px}
@@ -215,7 +217,7 @@ th{color:var(--accent)}
  </section>
  <section id="liveTracker" class="card hidden">
   <div class="tracker-toolbar"><button class="secondary" onclick="showTrackerSetupConfirm()">← Setup</button><button class="secondary" onclick="undoTracker()">↶ Undo</button><button class="danger" onclick="resetTrackerConfirm()">Reset life totals</button></div>
-  <h2 id="liveGameTitle">Commander game</h2><p class="tracker-note">Tap + / − to change life. Commander damage automatically reduces life totals and is tracked separately for each commander.</p>
+  <h2 id="liveGameTitle">Commander game</h2><p class="tracker-note">Tap + / − to change life. Commander damage is tracked separately for each opponent.</p>
   <div id="trackerBoard" class="tracker-board"></div>
   <h3>Finish game</h3><label>Winner</label><select id="trackerWinner"></select>
   <button id="finishTrackerButton" onclick="finishTrackerGame()">🏆 Finish game &amp; upload to league</button>
@@ -310,6 +312,8 @@ async function start(){
  await loadData();
 }
 async function loadData(){
+ const {data:currentSeasonId,error:seasonError}=await db.rpc('ensure_current_season');
+ if(seasonError){alert('Could not check the current season: '+seasonError.message);return}
  const [p,s,g,gp,c]=await Promise.all([
   db.from('players').select('*').order('display_name'),
   db.from('seasons').select('*'),
@@ -320,7 +324,7 @@ async function loadData(){
  const err=p.error||s.error||g.error||gp.error||c.error;
  if(err){alert('Could not load league data: '+err.message);return}
  allPlayers=p.data||[];players=allPlayers.filter(x=>x.is_active!==false);seasons=s.data||[];games=g.data||[];gamePlayers=gp.data||[];commanders=c.data||[];
- const active=seasons.find(x=>x.is_active===true);seasonId=active?.id||seasons[0]?.id||null;
+ const active=seasons.find(x=>x.id===currentSeasonId)||seasons.find(x=>x.is_active===true);seasonId=active?.id||currentSeasonId||seasons[0]?.id||null;
  document.getElementById('playerCount').textContent=players.length;document.getElementById('gameCount').textContent=games.length;document.getElementById('winCount').textContent=games.length;
  populateSeasonSelectors();populateDeckPlayerSelector();populateVoteSeason();populateRecordPlayers();renderOwnPhotoEditor();renderPlayerLeaderboard();renderCommanderStats();renderHistory();renderOverview();renderHallOfFame();renderAchievements();renderWallOfShame();renderPrestige();populateQuarterSelector();renderQuarterlyRecap();
  if(isOrganiser)loadManagePlayers();
@@ -722,33 +726,24 @@ async function launchTracker(){
  const entries=rows.map(r=>({id:r.querySelector('.tp-player').value,c1:r.querySelector('.tp-commander1').value.trim(),c2:r.querySelector('.tp-commander2').value.trim()}));
  if(entries.length<2||entries.length>6||entries.some(x=>!x.id||!x.c1)){message('trackerSetupMessage','Choose 2–6 players and enter at least one commander for everyone.');return}
  if(new Set(entries.map(x=>x.id)).size!==entries.length){message('trackerSetupMessage','Each player can only be selected once.');return}
- trackerPlayers=entries.map(x=>({player_id:x.id,name:playerName(x.id),commanders:[x.c1,...(x.c2?[x.c2]:[])],life:40,poison:0,damage:{}}));
+ const trackerPalette=['#7654a8','#2676b8','#25865b','#b34e58','#b8862f','#287f89'];
+ trackerPlayers=entries.map((x,i)=>({player_id:x.id,name:playerName(x.id),commanders:[x.c1,...(x.c2?[x.c2]:[])],life:40,poison:0,damage:{},color:trackerPalette[i%trackerPalette.length]}));
  trackerPlayers.forEach((p,i)=>trackerPlayers.forEach((q,j)=>{if(i!==j)q.commanders.forEach((name,k)=>p.damage[q.player_id+'_'+k]=0)}));
  trackerSessionName=document.getElementById('trackerSession').value.trim();trackerHistory=[];renderTracker();show('liveTracker');
 }
 function trackerSnapshot(){trackerHistory.push(JSON.stringify(trackerPlayers));if(trackerHistory.length>100)trackerHistory.shift()}
 function changeLife(i,delta){trackerSnapshot();trackerPlayers[i].life+=delta;renderTracker()}
+function setTrackerPlayerColor(i,color){trackerSnapshot();trackerPlayers[i].color=color;renderTracker()}
 function changePoison(i,delta){trackerSnapshot();trackerPlayers[i].poison=Math.max(0,trackerPlayers[i].poison+delta);renderTracker()}
-function changeDamage(i,opponentId,delta){const current=trackerPlayers[i].damage[opponentId]||0;setCommanderDamage(i,opponentId,current+delta)}
+function changeDamage(i,opponentId,delta){const current=Number(trackerPlayers[i]?.damage[opponentId])||0;setCommanderDamage(i,opponentId,current+delta)}
 function undoTracker(){if(!trackerHistory.length){message('trackerFinishMessage','Nothing to undo.');return}trackerPlayers=JSON.parse(trackerHistory.pop());renderTracker()}
 function renderTracker(){
  document.getElementById('liveGameTitle').textContent=trackerSessionName||'Commander game';
- document.getElementById('trackerBoard').innerHTML=trackerPlayers.map((p,i)=>`<article class="tracker-player"><h3>${escapeHtml(p.name)}</h3><div class="tracker-note">${p.commanders.map(escapeHtml).join(' &amp; ')}</div><div class="life-total">${p.life}</div><div class="life-actions"><button aria-label="Increase life" onclick="changeLife(${i},1)">＋</button><button class="secondary" aria-label="Decrease life" onclick="changeLife(${i},-1)">−</button></div><div class="tracker-small"><div><label>Poison: ${p.poison}</label><button class="secondary" onclick="changePoison(${i},1)">+ Poison</button><button class="secondary" onclick="changePoison(${i},-1)">− Poison</button></div><div><label>Commander damage received</label><strong>${Object.values(p.damage).reduce((a,b)=>a+b,0)}</strong><div class="tracker-note">21 from one commander is lethal.</div></div></div><label>Damage from opponents</label>${trackerPlayers.filter(q=>q.player_id!==p.player_id).map(q=>q.commanders.map((commander,k)=>{const key=q.player_id+'_'+k;return `<div class="damage-row"><span>${escapeHtml(q.name)}: ${escapeHtml(commander)}</span><input type="number" min="0" value="${p.damage[key]||0}" onchange="setCommanderDamage(${i},'${key}',this.value)"><button class="secondary" onclick="changeDamage(${i},'${key}',1)">+</button></div>`}).join('')).join('')}</article>`).join('');
+ document.getElementById('trackerBoard').innerHTML=trackerPlayers.map((p,i)=>`<article class="tracker-player" style="--player-colour:${p.color||'#7654a8'}"><h3>${escapeHtml(p.name)}</h3><div class="tracker-colour-control"><label for="tracker-colour-${i}">Player colour</label><input id="tracker-colour-${i}" type="color" value="${p.color||'#7654a8'}" aria-label="Choose colour for ${escapeHtml(p.name)}" onchange="setTrackerPlayerColor(${i},this.value)"></div><div class="tracker-note">${p.commanders.map(escapeHtml).join(' &amp; ')}</div><div class="life-total">${p.life}</div><div class="life-actions"><button aria-label="Increase life" onclick="changeLife(${i},1)">＋</button><button class="secondary" aria-label="Decrease life" onclick="changeLife(${i},-1)">−</button></div><div class="tracker-small"><div><label>Poison: ${p.poison}</label><button class="secondary" onclick="changePoison(${i},1)">+ Poison</button><button class="secondary" onclick="changePoison(${i},-1)">− Poison</button></div><div><label>Commander damage received</label><strong>${Object.values(p.damage).reduce((a,b)=>a+b,0)}</strong><div class="tracker-note">21 from one commander is lethal.</div></div></div><label>Damage from opponents</label>${trackerPlayers.filter(q=>q.player_id!==p.player_id).map(q=>q.commanders.map((commander,k)=>{const key=q.player_id+'_'+k;return `<div class="damage-row"><span class="damage-source-name">${escapeHtml(q.name)} — <strong>${escapeHtml(commander)}</strong></span><input type="number" min="0" value="${p.damage[key]||0}" aria-label="Damage from ${escapeHtml(commander)}" onchange="setDamage(${i},'${key}',this.value)"><button class="secondary" onclick="changeDamage(${i},'${key}',1)">+</button></div>`}).join('')).join('')}</article>`).join('');
  const w=document.getElementById('trackerWinner'),old=w.value;w.innerHTML='<option value="">Choose winner</option>'+trackerPlayers.map(p=>`<option value="${p.player_id}">${escapeHtml(p.name)}</option>`).join('');if(trackerPlayers.some(p=>p.player_id===old))w.value=old;
 }
-function setCommanderDamage(targetIndex,sourceCommanderKey,value){
- const target=trackerPlayers[targetIndex];if(!target||!Object.prototype.hasOwnProperty.call(target.damage,sourceCommanderKey))return;
- const previous=Number(target.damage[sourceCommanderKey])||0;
- const next=Math.max(0,Number(value)||0);
- const difference=next-previous;
- if(difference===0)return;
- trackerSnapshot();
- target.damage[sourceCommanderKey]=next;
- // Commander damage from EACH commander (including either partner) comes off the same life total.
- target.life-=difference;
- renderTracker();
-}
-function setDamage(targetIndex,sourceCommanderKey,value){setCommanderDamage(targetIndex,sourceCommanderKey,value)}
+function setCommanderDamage(targetIndex,sourceCommanderKey,value){const target=trackerPlayers[targetIndex];if(!target||!Object.prototype.hasOwnProperty.call(target.damage,sourceCommanderKey))return;const previous=Number(target.damage[sourceCommanderKey])||0;const next=Math.max(0,Number(value)||0);const difference=next-previous;if(difference===0)return;trackerSnapshot();target.damage[sourceCommanderKey]=next;target.life-=difference;renderTracker()}
+function setDamage(i,id,value){setCommanderDamage(i,id,value)}
 function showTrackerSetupConfirm(){if(confirm('Leave this live game and return to setup? Current game data will be discarded.'))show('trackerSetup')}
 function resetTrackerConfirm(){if(!confirm('Reset all life totals to 40 and clear poison and commander damage?'))return;trackerSnapshot();trackerPlayers.forEach(p=>{p.life=40;p.poison=0;Object.keys(p.damage).forEach(k=>p.damage[k]=0)});renderTracker()}
 async function finishTrackerGame(){
@@ -756,6 +751,7 @@ async function finishTrackerGame(){
  if(!seasonId){message('trackerFinishMessage','There is no active season. Ask the organiser to create one.');return}
  const button=document.getElementById('finishTrackerButton');button.disabled=true;message('trackerFinishMessage','Uploading game to Commander League...');
  try{
+  const {data:currentSeasonId,error:seasonError}=await db.rpc('ensure_current_season');if(seasonError)throw seasonError;seasonId=currentSeasonId;
   const payload={session_name:trackerSessionName||null,winner_player_id:winner,players:trackerPlayers.map(p=>({player_id:p.player_id,commander_names:p.commanders,life:p.life,poison:p.poison,commander_damage:p.damage}))};
   const {data,error}=await db.rpc('submit_commander_game',{p_season_id:seasonId,p_session_name:payload.session_name,p_winner_player_id:winner,p_players:payload.players});if(error)throw error;
   message('trackerFinishMessage','Game uploaded successfully! It is now in the league history.');
