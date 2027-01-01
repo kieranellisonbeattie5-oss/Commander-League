@@ -328,6 +328,40 @@ th{color:var(--accent)}
 #trackerBoard .life-step{height:100%;min-height:0;align-self:stretch;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #trackerBoard .life-total-row{align-items:stretch}
 
+
+
+/* Five- and six-player table layouts, inspired by Lifetap's seating grid. */
+@media(max-width:700px){
+ #trackerBoard:has(.tracker-player:nth-child(5)){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:4px}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .tracker-player{width:auto;min-width:0;min-height:0;transform:none!important;padding:3px;gap:2px}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .tracker-player:nth-child(-n+2){transform:rotate(180deg)!important}
+ #trackerBoard:has(.tracker-player:nth-child(5):last-child) .tracker-player:nth-child(5){grid-column:1/-1;width:50%;justify-self:center}
+ #trackerBoard:has(.tracker-player:nth-child(6):last-child) .tracker-player:nth-child(n+3){transform:none!important}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .life-total-row .life-total{font-size:clamp(28px,8vw,48px)}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .life-step{flex-basis:25px;width:25px;font-size:17px}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .tracker-player-tools{min-height:23px;padding:1px 3px}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .tracker-compact-damage{width:20px;height:19px;font-size:10px}
+}
+@media(orientation:landscape) and (max-height:700px){
+ #trackerBoard:has(.tracker-player:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:4px}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .tracker-player{width:auto;min-width:0;min-height:0;transform:none!important;padding:3px;gap:1px}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .tracker-player:nth-child(-n+3){transform:rotate(180deg)!important}
+ #trackerBoard:has(.tracker-player:nth-child(5):last-child) .tracker-player:nth-child(4){grid-column:2}
+ #trackerBoard:has(.tracker-player:nth-child(5):last-child) .tracker-player:nth-child(5){grid-column:3}
+ #trackerBoard:has(.tracker-player:nth-child(6):last-child) .tracker-player:nth-child(n+4){transform:none!important}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .life-total-row .life-total{font-size:clamp(25px,6vh,42px)}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .life-step{flex-basis:23px;width:23px;font-size:16px}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .tracker-player-tools{min-height:21px;padding:1px 2px}
+ #trackerBoard:has(.tracker-player:nth-child(5)) .tracker-compact-damage{width:18px;height:17px;font-size:9px}
+}
+
+/* Brief floating feedback beside the life total after every adjustment. */
+#trackerBoard .life-total-row{position:relative}
+#trackerBoard .life-change-pop{position:absolute;z-index:8;left:50%;top:8%;pointer-events:none;font-size:clamp(13px,3vw,20px);font-weight:1000;line-height:1;text-shadow:0 2px 5px #000;animation:life-change-float 1s ease-out forwards}
+#trackerBoard .life-change-positive{color:#75f0a4}
+#trackerBoard .life-change-negative{color:#ff8585}
+@keyframes life-change-float{0%{opacity:0;transform:translateY(7px) scale(.85)}15%{opacity:1;transform:translateY(0) scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-22px) scale(1.05)}}
+
 </style>
 </head>
 <body>
@@ -970,7 +1004,34 @@ function startLifeHold(event,i,delta){
 }
 function endLifeHold(){clearTimeout(lifeHoldTimer);lifeHoldTimer=null}
 function handleLifeTap(i,delta){if(lifeHoldTriggered){lifeHoldTriggered=false;return}changeLife(i,delta)}
-function changeLife(i,delta){if(!trackerPlayers[i])return;trackerSnapshot();trackerPlayers[i].life+=delta;renderTracker()}
+let lifeChangeSequence=0;
+const lifeChangeFeedback={};
+function renderLifeChangeFeedback(i){
+ const row=document.querySelector(`#trackerBoard .tracker-player:nth-child(${i+1}) .life-total-row`);
+ if(!row)return;
+ (lifeChangeFeedback[i]||[]).forEach(item=>{
+  if(row.querySelector(`[data-life-feedback-id="${item.id}"]`))return;
+  const pop=document.createElement('span');
+  pop.dataset.lifeFeedbackId=String(item.id);
+  pop.className='life-change-pop '+(item.delta>0?'life-change-positive':'life-change-negative');
+  pop.textContent=(item.delta>0?'+':'−')+Math.abs(item.delta);
+  pop.style.left='calc(50% + '+(15+(item.id%4)*7)+'px)';
+  row.appendChild(pop);
+ });
+}
+function changeLife(i,delta){
+ if(!trackerPlayers[i])return;
+ trackerSnapshot();trackerPlayers[i].life+=delta;
+ const feedback={id:++lifeChangeSequence,delta};
+ (lifeChangeFeedback[i]||(lifeChangeFeedback[i]=[])).push(feedback);
+ renderTracker();
+ setTimeout(()=>{
+  lifeChangeFeedback[i]=(lifeChangeFeedback[i]||[]).filter(item=>item.id!==feedback.id);
+  const row=document.querySelector(`#trackerBoard .tracker-player:nth-child(${i+1}) .life-total-row`);
+  row?.querySelector(`[data-life-feedback-id="${feedback.id}"]`)?.remove();
+  if(!lifeChangeFeedback[i].length)delete lifeChangeFeedback[i];
+ },1100);
+}
 function setTrackerPlayerColor(i,color){trackerSnapshot();trackerPlayers[i].color=color;renderTracker()}
 function changePoison(i,delta){trackerSnapshot();trackerPlayers[i].poison=Math.max(0,trackerPlayers[i].poison+delta);renderTracker()}
 function changeDamage(i,opponentId,delta){const current=Number(trackerPlayers[i]?.damage[opponentId])||0;setCommanderDamage(i,opponentId,current+delta)}
@@ -1013,6 +1074,7 @@ function renderTracker(){
  w.innerHTML='<option value="">Choose winner</option>'+trackerPlayers.map(p=>`<option value="${p.player_id}">${escapeHtml(p.name)}</option>`).join('');
  if(trackerPlayers.some(p=>p.player_id===old))w.value=old;
  const finish=document.getElementById('finishTrackerButton');finish.disabled=!w.value;w.onchange=()=>{finish.disabled=!w.value};
+ trackerPlayers.forEach((_,i)=>renderLifeChangeFeedback(i));
 }
 
 function setCommanderDamage(targetIndex,sourceCommanderKey,value){const target=trackerPlayers[targetIndex];if(!target||!Object.prototype.hasOwnProperty.call(target.damage,sourceCommanderKey))return;const previous=Number(target.damage[sourceCommanderKey])||0;const next=Math.max(0,Number(value)||0);const difference=next-previous;if(difference===0)return;trackerSnapshot();target.damage[sourceCommanderKey]=next;target.life-=difference;renderTracker()}
