@@ -296,6 +296,32 @@ th{color:var(--accent)}
 @media(max-width:700px){#liveTracker:not(.hidden){height:100dvh;min-height:0;overflow:hidden}#liveTracker #trackerBoard{margin:0}#trackerBoard .tracker-player{padding:4px;gap:2px}#trackerBoard .life-total{font-size:clamp(35px,10vw,58px)}#trackerBoard .tracker-player-tools{min-height:28px}#trackerBoard .tracker-compact-damage{width:24px;height:22px;font-size:11px}#trackerBoard .tracker-panel-hint{font-size:8px}.tracker-center-trigger{width:33px;height:33px;min-height:33px}}
 @media(orientation:landscape) and (max-height:700px){#liveTracker:not(.hidden){padding:4px}#liveTracker #trackerBoard{gap:4px}#trackerBoard .tracker-player{padding:3px;gap:1px}#trackerBoard .life-total{font-size:clamp(28px,8vh,46px)}#trackerBoard .life-actions button{height:24px;min-height:24px}#trackerBoard .tracker-player-tools{min-height:24px;padding:1px}#trackerBoard .tracker-compact-damage{height:19px;width:22px;font-size:10px}}
 
+
+/* Final tracker refinements */
+#trackerBoard .life-total-row{display:flex;align-items:center;justify-content:center;gap:clamp(3px,1vw,10px);width:100%;flex:1;min-height:0}
+#trackerBoard .life-total-row .life-total{flex:1;min-width:0;font-size:clamp(42px,11vw,72px);font-weight:900;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
+#trackerBoard .life-step{flex:0 0 clamp(27px,5vw,42px);width:clamp(27px,5vw,42px);height:clamp(27px,5vw,42px);min-height:0;margin:0;padding:0;border-radius:8px;font-size:clamp(18px,3vw,27px);line-height:1}
+#trackerBoard .life-minus{background:#514052}
+#trackerBoard .tracker-compact-damage-list{display:flex;align-items:center;justify-content:center;gap:5px;flex:1}
+#trackerBoard .tracker-compact-damage{background:var(--damage-player-colour,#7654a8);border:2px solid color-mix(in srgb,var(--damage-player-colour,#7654a8),white 28%);color:white;box-shadow:0 1px 4px #0008}
+#trackerBoard .tracker-player-tools{gap:4px}
+.tracker-damage-overlay{position:fixed;inset:0;z-index:10020;display:flex;align-items:center;justify-content:center;padding:14px;background:#000b;backdrop-filter:blur(3px)}
+.tracker-damage-modal{width:min(520px,94vw);max-height:min(82dvh,620px);overflow:auto;padding:14px;border:2px solid #806b9b;border-radius:15px;background:#211d2b;color:#fff;box-shadow:0 12px 45px #000c}
+.tracker-damage-modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;font-size:15px}
+.tracker-damage-modal-head button{width:auto;min-width:75px;margin:0;padding:7px 12px}
+.tracker-damage-modal .damage-row{grid-template-columns:minmax(0,1fr) 110px;gap:10px;padding:7px 4px}
+.tracker-damage-modal .damage-source-name{font-size:13px;white-space:normal}
+.tracker-damage-modal .tracker-damage-controls button{min-height:36px;font-size:20px}
+.tracker-damage-modal .tracker-damage-controls strong{font-size:17px}
+.tracker-damage-modal .tracker-poison{font-size:14px;align-items:center}
+.tracker-damage-modal .tracker-poison button{min-height:34px;min-width:36px;font-size:19px}
+.tracker-damage-modal .tracker-received{font-size:12px;margin-top:8px}
+#trackerCenterOptions #trackerWinner{min-height:44px;font-size:14px;font-weight:800;border:2px solid #b69bd8}
+#trackerCenterOptions #finishTrackerButton{min-height:42px;font-size:13px;font-weight:900}
+#trackerCenterOptions #finishTrackerButton:disabled{opacity:.4;cursor:not-allowed;filter:grayscale(1)}
+@media(max-width:700px){#trackerBoard .life-total-row .life-total{font-size:clamp(40px,11vw,64px)}#trackerBoard .life-step{flex-basis:30px;width:30px;height:30px;font-size:20px}}
+@media(orientation:landscape) and (max-height:700px){#trackerBoard .life-total-row .life-total{font-size:clamp(30px,8vh,54px)}#trackerBoard .life-step{flex-basis:28px;width:28px;height:28px;font-size:18px}}
+
 </style>
 </head>
 <body>
@@ -412,7 +438,7 @@ th{color:var(--accent)}
     <button type="button" class="secondary" onclick="undoTracker()">↶ Undo</button>
     <button type="button" class="danger" onclick="resetTrackerConfirm()">Reset life totals</button>
     <select id="trackerWinner" aria-label="Choose winner"><option value="">Choose winner</option></select>
-    <button type="button" id="finishTrackerButton" onclick="finishTrackerGame()">🏆 Finish &amp; upload</button>
+    <button type="button" id="finishTrackerButton" disabled onclick="finishTrackerGame()">🏆 Finish &amp; upload</button>
     <button type="button" class="secondary" onclick="toggleTrackerMenu()">Close menu</button>
     <p id="trackerFinishMessage" class="muted" aria-live="polite"></p>
    </div>
@@ -941,10 +967,10 @@ function renderTracker(){
   const opponents=trackerPlayers.filter(q=>q.player_id!==p.player_id);
   const totalDamage=Object.values(p.damage).reduce((a,b)=>a+(Number(b)||0),0);
   const toolsOpen=!!trackerPanelOpen[i];
-  const compactDamage=opponents.slice(0,3).map(q=>{
-   const amount=q.commanders.reduce((sum,commander,k)=>sum+(Number(p.damage[q.player_id+'_'+k])||0),0);
-   return `<span class="tracker-compact-damage" title="${escapeHtml(q.name)} commander damage">${amount}</span>`;
-  }).join('');
+  const compactDamage=opponents.slice(0,3).map(q=>q.commanders.map((commander,k)=>{
+   const amount=Number(p.damage[q.player_id+'_'+k])||0;
+   return `<span class="tracker-compact-damage" style="--damage-player-colour:${q.color||'#7654a8'}" title="${escapeHtml(q.name)} — ${escapeHtml(commander)}">${amount}</span>`;
+  }).join('')).join('');
   const detailedRows=opponents.map(q=>q.commanders.map((commander,k)=>{
    const key=q.player_id+'_'+k;
    return `<div class="damage-row"><span class="damage-source-name">${escapeHtml(q.name)} — <strong>${escapeHtml(commander)}</strong></span><div class="tracker-damage-controls"><button type="button" class="remove-damage" aria-label="Remove one commander damage" onclick="changeDamage(${i},'${key}',-1)">−</button><strong>${Number(p.damage[key])||0}</strong><button type="button" aria-label="Add one commander damage" onclick="changeDamage(${i},'${key}',1)">＋</button></div></div>`;
@@ -952,21 +978,25 @@ function renderTracker(){
   return `<article class="tracker-player" style="--player-colour:${p.color||'#7654a8'}">
    <div class="tracker-player-head"><h3>${escapeHtml(p.name)}</h3><div class="tracker-colour-control"><label for="tracker-colour-${i}">Player colour</label><input id="tracker-colour-${i}" type="color" value="${p.color||'#7654a8'}" aria-label="Choose colour for ${escapeHtml(p.name)}" onchange="setTrackerPlayerColor(${i},this.value)"></div></div>
    <div class="tracker-note">${p.commanders.map(escapeHtml).join(' &amp; ')}</div>
-   <div class="life-total">${p.life}</div>
-   <div class="life-actions"><button type="button" aria-label="Increase life" onclick="changeLife(${i},1)">＋</button><button type="button" class="secondary" aria-label="Decrease life" onclick="changeLife(${i},-1)">−</button></div>
+   <div class="life-total-row"><button type="button" class="life-step life-minus" aria-label="Decrease life" onclick="changeLife(${i},-1)">−</button><div class="life-total">${p.life}</div><button type="button" class="life-step life-plus" aria-label="Increase life" onclick="changeLife(${i},1)">＋</button></div>
    <button type="button" class="tracker-player-tools ${toolsOpen?'is-open':''}" aria-expanded="${toolsOpen}" onclick="toggleTrackerTools(${i})">
     ${toolsOpen?`<span class="tracker-panel-title">Commander damage &amp; poison</span><span class="tracker-panel-close">Done ✓</span>`:`<span class="tracker-compact-damage-list">${compactDamage}</span><span class="tracker-panel-hint">Damage / Poison</span>`}
    </button>
-   <div class="tracker-tools-panel" ${toolsOpen?'':'hidden'}>
-    <div class="tracker-damage-grid">${detailedRows}</div>
-    <div class="tracker-poison"><span>☠ Poison</span><button type="button" class="secondary" onclick="changePoison(${i},-1)" aria-label="Remove poison">−</button><strong>${p.poison}</strong><button type="button" onclick="changePoison(${i},1)" aria-label="Add poison">＋</button></div>
-    <div class="tracker-received">Total commander damage received: <strong>${totalDamage}</strong></div>
-   </div>
+
   </article>`;
  }).join('');
+ const openIndex=Object.keys(trackerPanelOpen).find(k=>trackerPanelOpen[k]);
+ const existingOverlay=document.getElementById('trackerDamageOverlay');if(existingOverlay)existingOverlay.remove();
+ if(openIndex!==undefined){
+  const i=Number(openIndex),p=trackerPlayers[i],opponents=trackerPlayers.filter(q=>q.player_id!==p.player_id);
+  const rows=opponents.map(q=>q.commanders.map((commander,k)=>{const key=q.player_id+'_'+k;return `<div class="damage-row"><span class="damage-source-name">${escapeHtml(q.name)} — <strong>${escapeHtml(commander)}</strong></span><div class="tracker-damage-controls"><button type="button" class="remove-damage" onclick="changeDamage(${i},'${key}',-1)">−</button><strong>${Number(p.damage[key])||0}</strong><button type="button" onclick="changeDamage(${i},'${key}',1)">＋</button></div></div>`}).join('')).join('');
+  const overlay=document.createElement('div');overlay.id='trackerDamageOverlay';overlay.className='tracker-damage-overlay';overlay.innerHTML=`<div class="tracker-damage-modal" role="dialog" aria-modal="true"><div class="tracker-damage-modal-head"><strong>${escapeHtml(p.name)} · Commander damage &amp; poison</strong><button type="button" onclick="toggleTrackerTools(${i})">Done ✓</button></div><div class="tracker-damage-grid">${rows}</div><div class="tracker-poison"><span>☠ Poison</span><button type="button" class="secondary" onclick="changePoison(${i},-1)">−</button><strong>${p.poison}</strong><button type="button" onclick="changePoison(${i},1)">＋</button></div><div class="tracker-received">Total commander damage received: <strong>${Object.values(p.damage).reduce((a,b)=>a+(Number(b)||0),0)}</strong></div></div>`;
+  overlay.addEventListener('click',e=>{if(e.target===overlay)toggleTrackerTools(i)});document.getElementById('liveTracker').appendChild(overlay);
+ }
  const w=document.getElementById('trackerWinner'),old=w.value;
  w.innerHTML='<option value="">Choose winner</option>'+trackerPlayers.map(p=>`<option value="${p.player_id}">${escapeHtml(p.name)}</option>`).join('');
  if(trackerPlayers.some(p=>p.player_id===old))w.value=old;
+ const finish=document.getElementById('finishTrackerButton');finish.disabled=!w.value;w.onchange=()=>{finish.disabled=!w.value};
 }
 
 function setCommanderDamage(targetIndex,sourceCommanderKey,value){const target=trackerPlayers[targetIndex];if(!target||!Object.prototype.hasOwnProperty.call(target.damage,sourceCommanderKey))return;const previous=Number(target.damage[sourceCommanderKey])||0;const next=Math.max(0,Number(value)||0);const difference=next-previous;if(difference===0)return;trackerSnapshot();target.damage[sourceCommanderKey]=next;target.life-=difference;renderTracker()}
