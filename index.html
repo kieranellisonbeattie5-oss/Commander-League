@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#10121b">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Commander League">
 <title>Commander League</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -115,18 +118,25 @@ th{color:var(--accent)}
 .tracker-toolbar{display:flex;gap:8px;flex-wrap:wrap}.tracker-toolbar button{flex:1;min-width:125px}.tracker-note{font-size:12px;color:#aaa1ba}.tracker-player input{margin:4px 0}.tracker-player label{margin-top:5px}
 @media(max-width:480px){.life-total{font-size:48px}.tracker-board{grid-template-columns:1fr 1fr;gap:7px}.tracker-player{padding:8px}.tracker-player h3{font-size:15px}.damage-row{grid-template-columns:1fr 42px 34px;font-size:12px}.damage-row input{font-size:13px}}
 
+
+/* Install Commander League on phones */
+.install-card{border:1px solid #8064a8;background:linear-gradient(135deg,#30283f,#211b2d);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.install-card h2{margin:0 0 4px}.install-card p{margin:3px 0;color:var(--muted)}.install-card button{width:auto;min-width:190px;margin:0}.install-help{margin-top:10px;padding:12px;background:#171622;border-radius:9px;color:#e9defa}.install-help ol{margin:7px 0 0;padding-left:22px}.install-help li{margin:5px 0}
+
 </style>
 </head>
 <body>
 <header>
  <div><h1>⚔ COMMANDER LEAGUE</h1><small>Your group's Magic: The Gathering league</small></div>
- <div id="headerActions" class="header-actions hidden">
- <span id="signedInAs" class="muted"></span>
- <button class="secondary" id="installAppButton" onclick="installCommanderLeague()">📲 Install App</button>
- <button class="secondary" onclick="signOut()">Log out</button>
-</div>
+ <div id="headerActions" class="header-actions hidden"><span id="signedInAs" class="muted"></span><button class="secondary" onclick="signOut()">Log out</button></div>
 </header>
 <main>
+<section id="installCard" class="card install-card">
+ <div><h2>📲 Get Commander League on your phone</h2><p>Add it to your home screen for quick, app-style access.</p></div>
+ <button type="button" onclick="installCommanderLeague()">Install / Add to Home Screen</button>
+ <div id="installHelp" class="install-help hidden" aria-live="polite"></div>
+</section>
+
 <section id="login" class="card">
  <h2>Welcome to Commander League</h2>
  <div id="loginFields">
@@ -773,40 +783,25 @@ db.auth.onAuthStateChange((event,session)=>{
   message('loginMessage','Enter and confirm your new password below.');
  }
 });
+
+// Cross-platform PWA installation. Android/desktop browsers can show a native install prompt;
+// iPhone/iPad users are guided through Safari's Share > Add to Home Screen flow.
+let commanderInstallPrompt=null;
+const commanderIsIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const commanderIsStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function showCommanderInstallHelp(html){const box=document.getElementById('installHelp');if(!box)return;box.innerHTML=html;box.classList.remove('hidden')}
+async function installCommanderLeague(){
+ if(commanderIsStandalone()){showCommanderInstallHelp('<strong>Commander League is already installed on this device.</strong> You can open it from your home screen.');return}
+ if(commanderInstallPrompt){commanderInstallPrompt.prompt();const choice=await commanderInstallPrompt.userChoice;commanderInstallPrompt=null;if(choice&&choice.outcome==='accepted'){showCommanderInstallHelp('<strong>Installation accepted.</strong> Look for Commander League on your home screen or app list.')}return}
+ if(commanderIsIOS()){showCommanderInstallHelp('<strong>On iPhone or iPad:</strong><ol><li>Open this website in <strong>Safari</strong> (not an in-app browser).</li><li>Tap the <strong>Share</strong> button (the square with an upward arrow).</li><li>Scroll down and choose <strong>Add to Home Screen</strong>.</li><li>Tap <strong>Add</strong> in the top-right corner.</li></ol>Commander League will then appear as an app icon on your home screen.');return}
+ showCommanderInstallHelp('<strong>To install Commander League:</strong><ol><li>Open this website in Chrome or Edge.</li><li>Open the browser menu (⋮).</li><li>Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li><li>Confirm the installation.</li></ol>');
+}
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();commanderInstallPrompt=event});
+window.addEventListener('appinstalled',()=>{commanderInstallPrompt=null;showCommanderInstallHelp('<strong>Commander League has been installed.</strong> Open it from your home screen or app list.')});
+if(commanderIsStandalone()){const installCard=document.getElementById('installCard');if(installCard)installCard.classList.add('hidden')}
+
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('PWA worker:',err)));
 db.auth.getSession().then(({data,error})=>{if(error){console.error(error);return}if(data.session)start()});
-
-let deferredInstallPrompt = null;
-
-window.addEventListener('beforeinstallprompt', (event) => {
-    event.preventDefault();
-    deferredInstallPrompt = event;
-});
-
-window.addEventListener('appinstalled', () => {
-    deferredInstallPrompt = null;
-    alert('Commander League has been installed successfully!');
-});
-
-async function installCommanderLeague() {
-    const isAppleDevice =
-        /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
-    if (isAppleDevice) {
-        alert('To install Commander League on your iPhone or iPad:\n\n1. Tap the Share button in Safari.\n2. Scroll down and select Add to Home Screen.\n3. Tap Add.\n\nCommander League will then appear on your Home Screen like an app.');
-        return;
-    }
-
-    if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        const result = await deferredInstallPrompt.userChoice;
-        deferredInstallPrompt = null;
-        return;
-    }
-
-    alert('To install Commander League:\n\nAndroid: Open the browser menu (three dots) and select Install app or Add to Home screen.\n\nComputer: Look for the install icon in the address bar.');
-}
 </script>
 </body>
 </html>
