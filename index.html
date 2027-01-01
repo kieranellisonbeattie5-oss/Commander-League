@@ -350,11 +350,42 @@ function show(id){
  if(id==='history')renderHistory();if(id==='overview')renderOverview();if(id==='hallOfFame')renderHallOfFame();if(id==='achievements')renderAchievements();if(id==='wallOfShame')renderWallOfShame();if(id==='prestige')renderPrestige();if(id==='quarterlyRecap'){populateQuarterSelector();renderQuarterlyRecap()}if(id==='votes')loadVoting();if(id==='manage'&&isOrganiser)loadManagePlayers();
 }
 function populateRecordPlayers(){if(isOrganiser&&document.getElementById('participants').children.length===0)addParticipant()}
+// Search the official Scryfall card catalogue and normalise typed names to the card's printed name.
+let commanderAutocompleteId=0;
+function wireCommanderAutocomplete(input){
+ const list=document.createElement('datalist');list.id='commander-card-suggestions-'+(++commanderAutocompleteId);document.body.appendChild(list);input.setAttribute('list',list.id);input.setAttribute('autocomplete','off');
+ input._cardNames=[];input._lookupSequence=0;
+ input.addEventListener('input',()=>{
+  const query=input.value.trim(),sequence=++input._lookupSequence;
+  if(query.length<2){list.innerHTML='';input._cardNames=[];return}
+  clearTimeout(input._lookupTimer);
+  input._lookupTimer=setTimeout(async()=>{
+   try{
+    const response=await fetch('https://api.scryfall.com/cards/autocomplete?q='+encodeURIComponent(query));
+    if(!response.ok)throw new Error('Card search unavailable');
+    const result=await response.json();if(sequence!==input._lookupSequence)return;
+    input._cardNames=Array.isArray(result.data)?result.data:[];
+    list.innerHTML=input._cardNames.map(name=>'<option value="'+escapeHtml(name).replace(/"/g,'&quot;')+'"></option>').join('');
+   }catch(error){if(sequence===input._lookupSequence){input._cardNames=[];list.innerHTML='';}}
+  },250);
+ });
+ input.addEventListener('blur',()=>{canonicalizeCommanderInput(input)});
+}
+async function canonicalizeCommanderInput(input){
+ const value=input.value.trim();if(!value)return;
+ let names=input._cardNames||[];
+ let match=names.find(name=>name.toLocaleLowerCase()===value.toLocaleLowerCase());
+ if(!match&&value.length>=2){
+  try{const response=await fetch('https://api.scryfall.com/cards/autocomplete?q='+encodeURIComponent(value));if(response.ok){const result=await response.json();names=Array.isArray(result.data)?result.data:[];input._cardNames=names;match=names.find(name=>name.toLocaleLowerCase()===value.toLocaleLowerCase());}}catch(error){}
+ }
+ if(match)input.value=match;
+}
+async function canonicalizeCommanderInputs(selector){await Promise.all([...document.querySelectorAll(selector)].map(canonicalizeCommanderInput))}
 function addParticipant(){
  const wrap=document.getElementById('participants'),div=document.createElement('div');div.className='player';
  const select=document.createElement('select');select.className='playerSelect';select.innerHTML='<option value="">Choose player</option>'+players.map(p=>`<option value="${p.id}">${escapeHtml(p.display_name)}</option>`).join('');
  const commander=document.createElement('input');commander.className='commanderInput';commander.placeholder='Commander played';
- div.append(select,commander);wrap.append(div);updateWinnerOptions();select.addEventListener('change',updateWinnerOptions);
+ div.append(select,commander);wrap.append(div);wireCommanderAutocomplete(commander);updateWinnerOptions();select.addEventListener('change',updateWinnerOptions);
 }
 function updateWinnerOptions(){
  const selected=[...document.querySelectorAll('.playerSelect')].filter(x=>x.value),winner=document.getElementById('winner'),old=winner.value;
@@ -362,6 +393,7 @@ function updateWinnerOptions(){
  if(selected.some(x=>x.value===old))winner.value=old;
 }
 async function saveGame(){
+ await canonicalizeCommanderInputs('#participants .commanderInput');
  const entries=[...document.querySelectorAll('#participants .player')].map(r=>({player_id:r.querySelector('.playerSelect').value,commander:r.querySelector('.commanderInput').value.trim()}));
  if(entries.length<2||entries.some(x=>!x.player_id||!x.commander)){message('gameMessage','Add at least two players and a commander for each.');return}
  if(new Set(entries.map(x=>x.player_id)).size!==entries.length){message('gameMessage','Each player can only appear once in a game.');return}
@@ -505,13 +537,13 @@ async function deleteGame(id){
  }
 }
 function closeEditGame(){document.getElementById('editGamePanel').classList.add('hidden')}
-function editParticipantRow(playerId='',commanderId=''){
+function editParticipantRow(playerId='',commanderId='',lockPlayer=false){
  const wrap=document.getElementById('editParticipants'),row=document.createElement('div');row.className='player form-grid';
- const player=document.createElement('select');player.className='edit-player';player.innerHTML='<option value="">Choose player</option>'+players.map(p=>`<option value="${p.id}">${escapeHtml(p.display_name)}</option>`).join('');player.value=playerId;
+ const player=document.createElement('select');player.className='edit-player';player.innerHTML='<option value="">Choose player</option>'+players.map(p=>`<option value="${p.id}">${escapeHtml(p.display_name)}</option>`).join('');player.value=playerId;player.disabled=lockPlayer;
  const existing=commanderId?commanderName(commanderId).split(' // '):[];
  const commander1=document.createElement('input');commander1.className='edit-commander';commander1.placeholder='Commander 1';commander1.value=existing[0]||'';
  const commander2=document.createElement('input');commander2.className='edit-commander';commander2.placeholder='Commander 2 (optional)';commander2.value=existing[1]||'';
- row.append(player,commander1,commander2);wrap.append(row);
+ row.append(player,commander1,commander2);wrap.append(row);wireCommanderAutocomplete(commander1);wireCommanderAutocomplete(commander2);
 }
 async function openEditGame(id){
  if(!isOrganiser)return;
@@ -524,38 +556,33 @@ async function openEditGame(id){
  const {data:voteData,error:voteError}=await db.rpc('get_game_vote_results',{p_game_id:id});
  const votesSubmitted=!voteError&&Number(voteData?.submissions||0)>0;
  document.getElementById('editParticipants').innerHTML='<h3>Players and commanders</h3>';
- if(votesSubmitted){document.getElementById('editVoteWarning').textContent='Votes have already been submitted for this game, so its player list and commanders are locked to protect the anonymous voting results. You can still correct the date, session name, season and winner.';document.getElementById('editParticipants').innerHTML+='<p class="muted">'+rows.map(r=>`${escapeHtml(playerName(r.player_id))} — ${escapeHtml(commanderName(r.commander_id))}`).join('<br>')+'</p>';}
+ if(votesSubmitted){document.getElementById('editVoteWarning').textContent='Votes have already been submitted. The player list is locked to protect the anonymous voting results, but you can still correct each player’s commander names, including partner commanders.';rows.forEach(r=>editParticipantRow(r.player_id,r.commander_id,true));}
  else{document.getElementById('editVoteWarning').textContent='You can change the players and commanders. Each player can have one commander or a partner pair. At least two different players must be included.';rows.forEach(r=>editParticipantRow(r.player_id,r.commander_id));document.getElementById('editParticipants').insertAdjacentHTML('beforeend','<button type="button" class="secondary" onclick="editParticipantRow()">＋ Add player</button>');}
  message('editGameMessage','');panel.classList.remove('hidden');panel.scrollIntoView({behavior:'smooth',block:'start'});
- panel.dataset.lockParticipants=votesSubmitted?'true':'false';
+ panel.dataset.lockPlayers=votesSubmitted?'true':'false';
 }
 async function saveEditedGame(){
  if(!isOrganiser)return;
  const id=document.getElementById('editGameId').value,g=games.find(x=>x.id===id);if(!g)return;
  const winner=document.getElementById('editWinner').value,season=document.getElementById('editSeason').value,date=document.getElementById('editPlayedAt').value;
  if(!winner||!season||!date){message('editGameMessage','Please choose a winner, season and date.');return}
- const participantsLocked=document.getElementById('editGamePanel').dataset.lockParticipants==='true';
- let entries=[];
- if(!participantsLocked){
-  entries=[...document.querySelectorAll('#editParticipants .edit-player')].map((el,i)=>{
-   const inputs=[...document.querySelectorAll('#editParticipants .edit-commander')];
-   const first=inputs[i*2]?.value.trim()||'',second=inputs[i*2+1]?.value.trim()||'';
-   return {player_id:el.value,commanders:[first,second].filter(Boolean)};
-  });
-  if(entries.length<2||entries.some(x=>!x.player_id||x.commanders.length<1||x.commanders.length>2)){message('editGameMessage','Add at least two players and enter one or two commanders for each.');return}
-  if(new Set(entries.map(x=>x.player_id)).size!==entries.length){message('editGameMessage','Each player can only appear once in a game.');return}
-  if(!entries.some(x=>x.player_id===winner)){message('editGameMessage','The winner must be one of the players in this game.');return}
- }
+ await canonicalizeCommanderInputs('#editParticipants .edit-commander');
+ const playersLocked=document.getElementById('editGamePanel').dataset.lockPlayers==='true';
+ const commanderInputs=[...document.querySelectorAll('#editParticipants .edit-commander')];
+ let entries=[...document.querySelectorAll('#editParticipants .edit-player')].map((el,i)=>{
+  const first=commanderInputs[i*2]?.value.trim()||'',second=commanderInputs[i*2+1]?.value.trim()||'';
+  return {player_id:el.value,commanders:[first,second].filter(Boolean)};
+ });
+ if(entries.length<2||entries.some(x=>!x.player_id||x.commanders.length<1||x.commanders.length>2)){message('editGameMessage','Each player must have one or two commander names.');return}
+ if(!playersLocked&&new Set(entries.map(x=>x.player_id)).size!==entries.length){message('editGameMessage','Each player can only appear once in a game.');return}
+ if(!entries.some(x=>x.player_id===winner)){message('editGameMessage','The winner must be one of the players in this game.');return}
  const btn=document.querySelector('#editGamePanel .inline-actions button');btn.disabled=true;message('editGameMessage','Saving corrections...');
  try{
-  let participants=null;
-  if(!participantsLocked){
-   entries=entries.map(e=>({...e,commander:e.commanders.join(' // ')}));
-   for(const e of entries){const {error}=await db.from('commanders').upsert({name:e.commander},{onConflict:'name',ignoreDuplicates:true});if(error)throw error}
-   const names=[...new Set(entries.map(x=>x.commander))],{data:cd,error:ce}=await db.from('commanders').select('id,name').in('name',names);if(ce)throw ce;
-   participants=entries.map(e=>({player_id:e.player_id,commander_id:cd.find(c=>c.name===e.commander)?.id}));
-   if(participants.some(x=>!x.commander_id))throw new Error('Could not find one of the selected commanders.');
-  }
+  entries=entries.map(e=>({...e,commander:e.commanders.join(' // ')}));
+  for(const e of entries){const {error}=await db.from('commanders').upsert({name:e.commander},{onConflict:'name',ignoreDuplicates:true});if(error)throw error}
+  const names=[...new Set(entries.map(x=>x.commander))],{data:cd,error:ce}=await db.from('commanders').select('id,name').in('name',names);if(ce)throw ce;
+  const participants=entries.map(e=>({player_id:e.player_id,commander_id:cd.find(c=>c.name===e.commander)?.id}));
+  if(participants.some(x=>!x.commander_id))throw new Error('Could not find one of the selected commanders.');
   const {error}=await db.rpc('save_edited_game',{
    p_game_id:id,
    p_session_name:document.getElementById('editSession').value.trim()||null,
@@ -686,10 +713,11 @@ function addTrackerPlayer(){
  const wrap=document.getElementById('trackerSetupPlayers');if(wrap.children.length>=6){message('trackerSetupMessage','A Commander pod can have a maximum of six players.');return}
  const i=wrap.children.length, row=document.createElement('div');row.className='card';row.style.margin='8px 0';
  row.innerHTML=`<strong>Player ${i+1}</strong><label>Player</label><select class="tp-player"><option value="">Choose player</option>${players.map(p=>`<option value="${p.id}">${escapeHtml(p.display_name)}</option>`).join('')}</select><label>Commander</label><input class="tp-commander1" maxlength="100" placeholder="Commander name"><label>Second commander (optional)</label><input class="tp-commander2" maxlength="100" placeholder="Partner / background commander"><button class="danger" type="button" onclick="this.parentElement.remove();renumberTrackerPlayers()">Remove player</button>`;
- wrap.append(row);renumberTrackerPlayers();
+ wrap.append(row);wireCommanderAutocomplete(row.querySelector('.tp-commander1'));wireCommanderAutocomplete(row.querySelector('.tp-commander2'));renumberTrackerPlayers();
 }
 function renumberTrackerPlayers(){[...document.querySelectorAll('#trackerSetupPlayers .card')].forEach((r,i)=>r.querySelector('strong').textContent=`Player ${i+1}`)}
-function launchTracker(){
+async function launchTracker(){
+ await canonicalizeCommanderInputs('#trackerSetupPlayers .tp-commander1, #trackerSetupPlayers .tp-commander2');
  const rows=[...document.querySelectorAll('#trackerSetupPlayers .card')];
  const entries=rows.map(r=>({id:r.querySelector('.tp-player').value,c1:r.querySelector('.tp-commander1').value.trim(),c2:r.querySelector('.tp-commander2').value.trim()}));
  if(entries.length<2||entries.length>6||entries.some(x=>!x.id||!x.c1)){message('trackerSetupMessage','Choose 2–6 players and enter at least one commander for everyone.');return}
