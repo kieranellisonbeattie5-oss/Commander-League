@@ -124,8 +124,28 @@ th{color:var(--accent)}
 .tracker-damage-cell small{font-size:9px;line-height:1.1;color:#c8bfd2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tracker-damage-cell button{margin:0;padding:2px;min-height:34px;width:100%;font-size:17px;line-height:1.1;background:#3a3048;border:0;border-radius:5px}
 .tracker-damage-cell strong{font-size:13px;color:#fff4d1;font-variant-numeric:tabular-nums}
+.tracker-damage-controls{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:2px}
+.tracker-damage-controls button{width:100%;min-width:0;min-height:28px;padding:1px;font-size:15px;line-height:1;border-radius:5px}
+.tracker-damage-controls button.remove-damage{background:#514052}
+.tracker-damage-controls strong{min-width:14px;text-align:center}
 .tracker-damage-cell button:active,.life-actions button:active{filter:brightness(1.35);transform:scale(.97)}
 .tracker-small{display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid #ffffff18;padding-top:5px}
+.tracker-tools-toggle{width:100%;min-height:25px;margin:2px 0 0;padding:3px 7px;border:1px solid #655477;border-radius:7px;background:#292435;color:#e9defa;font-size:10px;line-height:1.2;display:flex;align-items:center;justify-content:space-between}
+.tracker-tools-toggle strong{font-variant-numeric:tabular-nums;color:#fff4d1}
+.tracker-tools-panel{min-height:0;max-height:46%;overflow-y:auto;overscroll-behavior:contain;border:1px solid #51465f;border-radius:7px;padding:3px;background:#171622}
+.tracker-damage-map{display:grid;grid-template-columns:repeat(var(--seat-cols,2),minmax(0,1fr));grid-auto-rows:minmax(24px,auto);gap:3px;width:100%;margin-top:2px}
+.tracker-seat-slot{display:flex;align-items:center;justify-content:center;gap:3px;min-width:0}
+.tracker-seat-empty{min-height:20px}
+.tracker-seat-damage{min-width:0;flex:1;max-width:48px;border:1px solid #625474;border-radius:5px;background:#292435;padding:2px;text-align:center}
+.tracker-damage-number{display:block;width:100%;min-height:26px;margin:0;padding:1px;background:transparent;border:0;border-radius:3px;color:#fff4d1;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+.tracker-damage-controls{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:2px}
+.tracker-damage-controls button{width:100%;min-width:0;min-height:25px;margin:0;padding:0;font-size:14px;line-height:1;border-radius:4px}
+.tracker-damage-controls button.remove-damage{background:#514052}
+.tracker-damage-controls strong{min-width:12px;font-size:12px;text-align:center;color:#fff4d1}
+.tracker-damage-close{width:100%;margin:1px 0 0;padding:1px;border:0;background:transparent;color:#c8bfd2;font-size:7px;line-height:1.1}
+.tracker-tools-panel[hidden]{display:none!important}
+.tracker-tools-panel .tracker-damage-grid{margin:0}
+.tracker-tools-panel .tracker-small{padding-top:3px}
 .tracker-poison{display:flex;align-items:center;gap:4px;font-size:11px;color:#d8cfdf}
 .tracker-poison button{margin:0;min-height:26px;padding:2px 7px;font-size:12px}
 .tracker-received{font-size:10px;color:#c8bfd2;text-align:right}.tracker-received strong{font-size:13px;color:#fff4d1}
@@ -133,14 +153,16 @@ th{color:var(--accent)}
 .tracker-player input{margin:4px 0}
 .tracker-advanced{font-size:11px;color:#c8bfd2;margin-top:2px}
 .tracker-advanced summary{cursor:pointer;padding:4px 0}
-.tracker-advanced .damage-row{display:grid;grid-template-columns:1fr 42px 32px;gap:4px;align-items:center;margin:4px 0;font-size:11px}
+.tracker-advanced .damage-row{display:grid;grid-template-columns:1fr 42px 28px 28px;gap:4px;align-items:center;margin:4px 0;font-size:11px}
 .tracker-advanced .damage-row input{margin:0;min-height:30px;padding:4px;font-size:12px}
 .tracker-advanced .damage-row button{margin:0;min-height:30px;padding:3px}
 @media(max-width:600px){.tracker-board{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.tracker-player{padding:7px;border-width:2px;border-radius:11px;gap:4px}.tracker-player h3{font-size:11px}.life-total{font-size:clamp(38px,12vw,58px);padding:3px 0}.life-actions button{min-height:36px;font-size:21px}.tracker-damage-grid{gap:3px}.tracker-damage-cell{padding:3px 1px}.tracker-damage-cell small{font-size:8px}.tracker-damage-cell button{min-height:30px;font-size:15px}.tracker-small{padding-top:4px}.tracker-poison{font-size:10px}.tracker-poison button{min-height:24px;padding:1px 5px}.tracker-received{font-size:9px}}
-@media (orientation:landscape) and (max-height:600px){.tracker-board{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px}.tracker-player{padding:6px;gap:3px}.life-total{font-size:clamp(34px,8vh,54px);padding:1px 0}.tracker-damage-cell button{min-height:27px}.tracker-player:nth-child(2),.tracker-player:nth-child(3){transform:rotate(180deg)}}
-@media (orientation:portrait) and (max-width:600px){.tracker-player:nth-child(even){transform:rotate(180deg)}}
+@media (orientation:landscape) and (max-height:600px){.tracker-board{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px}.tracker-player{padding:6px;gap:3px}.life-total{font-size:clamp(34px,8vh,54px);padding:1px 0}.tracker-damage-cell button{min-height:27px}}
+
 @media(min-width:700px){.tracker-board{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tracker-player{padding:14px}.tracker-player h3{font-size:15px}.life-total{font-size:64px}.tracker-damage-cell button{min-height:40px}}
 
+
+@media(max-width:700px){#trackerBoard .tracker-player:nth-child(-n+2){transform:rotate(180deg)}#trackerBoard .tracker-player:nth-child(n+3){transform:none}}
 
 /* Full-screen, no-scroll mobile Commander table */
 @media(max-width:700px){
@@ -163,6 +185,8 @@ th{color:var(--accent)}
  #trackerBoard .life-actions{gap:4px;flex:0 0 auto}
  #trackerBoard .life-actions button{height:29px;min-height:29px;margin:0;padding:0;font-size:19px;border-radius:6px}
  #trackerBoard .tracker-damage-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:0;flex:0 0 auto}
+ #trackerBoard .tracker-tools-toggle{min-height:23px;height:23px;margin:1px 0 0;padding:2px 5px;font-size:9px;flex:0 0 auto}
+ #trackerBoard .tracker-tools-panel{max-height:44%;flex:0 1 auto}
  #trackerBoard .tracker-damage-cell{padding:2px 1px;gap:1px;border-radius:5px}
  #trackerBoard .tracker-damage-cell small{font-size:7px;line-height:1;max-height:9px}
  #trackerBoard .tracker-damage-cell button{height:25px;min-height:25px;padding:0;display:flex;align-items:center;justify-content:center;gap:3px;font-size:12px;border-radius:4px}
@@ -193,6 +217,58 @@ th{color:var(--accent)}
 /* Install Commander League on phones */
 .install-card{border:1px solid #8064a8;background:linear-gradient(135deg,#30283f,#211b2d);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .install-card h2{margin:0 0 4px}.install-card p{margin:3px 0;color:var(--muted)}.install-card button{width:auto;min-width:190px;margin:0}.install-help{margin-top:10px;padding:12px;background:#171622;border-radius:9px;color:#e9defa}.install-help ol{margin:7px 0 0;padding-left:22px}.install-help li{margin:5px 0}
+
+
+/* Correct table seating: the top row faces the opposite side in both orientations. */
+@media(max-width:700px) and (orientation:portrait){
+ #trackerBoard .tracker-player:nth-child(1),
+ #trackerBoard .tracker-player:nth-child(2){transform:rotate(180deg)}
+ #trackerBoard .tracker-player:nth-child(3),
+ #trackerBoard .tracker-player:nth-child(4){transform:none}
+}
+
+/* Landscape phones can be wider than 700px, so use screen height as well. */
+@media(orientation:landscape) and (max-height:700px){
+ body:has(#liveTracker:not(.hidden)){overflow:hidden}
+ body:has(#liveTracker:not(.hidden)) header{display:none}
+ body:has(#liveTracker:not(.hidden)) main{padding:0;margin:0;max-width:none}
+ body:has(#liveTracker:not(.hidden)) #app>.card:first-child,
+ body:has(#liveTracker:not(.hidden)) #mainNav{display:none!important}
+ #liveTracker:not(.hidden){position:fixed;inset:0;z-index:9999;width:100%;height:100vh;height:100dvh;margin:0;padding:4px;border:0;border-radius:0;display:flex;flex-direction:column;gap:3px;overflow:hidden;background:#10121b}
+ #liveTracker .tracker-toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;flex:0 0 29px}
+ #liveTracker .tracker-toolbar button{min-width:0;width:100%;height:29px;min-height:29px;margin:0;padding:2px;font-size:10px;white-space:nowrap}
+ #liveTracker h2,#liveTracker>.tracker-note{display:none}
+ #trackerBoard{flex:1 1 auto;min-height:0;height:0;margin:0;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:4px;overflow:hidden}
+ #trackerBoard .tracker-player{min-height:0;height:100%;padding:3px;border-width:2px;border-radius:8px;gap:1px;justify-content:space-between}
+ #trackerBoard .tracker-player-head{min-height:14px;flex:0 0 auto}
+ #trackerBoard .tracker-player h3{font-size:9px;letter-spacing:0}
+ #trackerBoard .tracker-colour-control{display:none}
+ #trackerBoard .tracker-note{font-size:7px;line-height:1;max-height:12px}
+ #trackerBoard .life-total{font-size:clamp(28px,8vh,46px);line-height:1;padding:0;margin:0;flex:1;display:flex;align-items:center;justify-content:center}
+ #trackerBoard .life-actions{gap:3px;flex:0 0 auto}
+ #trackerBoard .life-actions button{height:24px;min-height:24px;margin:0;padding:0;font-size:17px;border-radius:5px}
+ #trackerBoard .tracker-damage-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;margin:0;flex:0 0 auto}
+ #trackerBoard .tracker-tools-toggle{min-height:20px;height:20px;margin:1px 0 0;padding:1px 4px;font-size:8px;flex:0 0 auto}
+ #trackerBoard .tracker-tools-panel{max-height:42%;flex:0 1 auto}
+ #trackerBoard .tracker-damage-cell{padding:1px;gap:1px;border-radius:4px}
+ #trackerBoard .tracker-damage-cell small{font-size:6px;line-height:1;max-height:8px}
+ #trackerBoard .tracker-damage-cell button{height:21px;min-height:21px;padding:0;display:flex;align-items:center;justify-content:center;gap:2px;font-size:11px;border-radius:3px}
+ #trackerBoard .tracker-damage-cell strong{font-size:10px}
+ #trackerBoard .tracker-small{padding-top:1px;gap:1px;min-height:16px}
+ #trackerBoard .tracker-poison{font-size:7px;gap:1px}
+ #trackerBoard .tracker-poison button{height:16px;min-height:16px;padding:0 3px;font-size:9px;margin:0}
+ #trackerBoard .tracker-received{font-size:7px}
+ #trackerBoard .tracker-received strong{font-size:9px}
+ #trackerBoard .tracker-advanced{display:none}
+ #liveTracker h3,#liveTracker>label{display:none}
+ #liveTracker .tracker-finish-bar{display:flex;align-items:center;gap:4px;flex:0 0 28px;min-height:28px}
+ #liveTracker #trackerWinner{flex:0 0 36%;width:36%;height:28px;min-height:28px;margin:0;padding:2px 4px;font-size:10px}
+ #liveTracker #finishTrackerButton{flex:1;width:auto;height:28px;min-height:28px;margin:0;padding:2px 4px;font-size:10px}
+ #liveTracker #trackerFinishMessage{font-size:8px;margin:0;line-height:1;max-height:14px;overflow:hidden}
+ #liveTracker:has(#trackerBoard .tracker-player:nth-child(5)) #trackerBoard{grid-template-rows:repeat(3,minmax(0,1fr))}
+ #trackerBoard .tracker-player:nth-child(1),#trackerBoard .tracker-player:nth-child(2){transform:rotate(180deg)}
+ #trackerBoard .tracker-player:nth-child(3),#trackerBoard .tracker-player:nth-child(4){transform:none}
+}
 
 </style>
 </head>
@@ -796,7 +872,7 @@ async function renamePlayer(id){const p=allPlayers.find(x=>x.id===id),name=promp
 async function togglePlayer(id,active){const {error}=await db.from('players').update({is_active:!active}).eq('id',id);if(error){alert(error.message);return}await loadData()}
 
 // Live multiplayer Commander tracker. The host's device runs the table; finish uploads one canonical league result.
-let trackerPlayers=[],trackerHistory=[],trackerSessionName='';
+let trackerPlayers=[],trackerHistory=[],trackerSessionName='',trackerPanelOpen={},trackerDamageOpen={};
 function addTrackerPlayer(){
  const wrap=document.getElementById('trackerSetupPlayers');if(wrap.children.length>=6){message('trackerSetupMessage','A Commander pod can have a maximum of six players.');return}
  const i=wrap.children.length, row=document.createElement('div');row.className='card';row.style.margin='8px 0';
@@ -813,7 +889,7 @@ async function launchTracker(){
  const trackerPalette=['#7654a8','#2676b8','#25865b','#b34e58','#b8862f','#287f89'];
  trackerPlayers=entries.map((x,i)=>({player_id:x.id,name:playerName(x.id),commanders:[x.c1,...(x.c2?[x.c2]:[])],life:40,poison:0,damage:{},color:trackerPalette[i%trackerPalette.length]}));
  trackerPlayers.forEach((p,i)=>trackerPlayers.forEach((q,j)=>{if(i!==j)q.commanders.forEach((name,k)=>p.damage[q.player_id+'_'+k]=0)}));
- trackerSessionName=document.getElementById('trackerSession').value.trim();trackerHistory=[];renderTracker();show('liveTracker');
+ trackerSessionName=document.getElementById('trackerSession').value.trim();trackerHistory=[];trackerPanelOpen={};trackerDamageOpen={};renderTracker();show('liveTracker');
 }
 function trackerSnapshot(){trackerHistory.push(JSON.stringify(trackerPlayers));if(trackerHistory.length>100)trackerHistory.shift()}
 function changeLife(i,delta){trackerSnapshot();trackerPlayers[i].life+=delta;renderTracker()}
@@ -821,27 +897,37 @@ function setTrackerPlayerColor(i,color){trackerSnapshot();trackerPlayers[i].colo
 function changePoison(i,delta){trackerSnapshot();trackerPlayers[i].poison=Math.max(0,trackerPlayers[i].poison+delta);renderTracker()}
 function changeDamage(i,opponentId,delta){const current=Number(trackerPlayers[i]?.damage[opponentId])||0;setCommanderDamage(i,opponentId,current+delta)}
 function undoTracker(){if(!trackerHistory.length){message('trackerFinishMessage','Nothing to undo.');return}trackerPlayers=JSON.parse(trackerHistory.pop());renderTracker()}
+function toggleTrackerTools(i){trackerPanelOpen[i]=!trackerPanelOpen[i];renderTracker()}
+function toggleTrackerDamage(i,key){const id=i+'_'+key;trackerDamageOpen[id]=!trackerDamageOpen[id];renderTracker()}
 function renderTracker(){
  document.getElementById('liveGameTitle').textContent=trackerSessionName||'Commander game';
  document.getElementById('trackerBoard').innerHTML=trackerPlayers.map((p,i)=>{
   const opponents=trackerPlayers.filter(q=>q.player_id!==p.player_id);
   const totalDamage=Object.values(p.damage).reduce((a,b)=>a+(Number(b)||0),0);
-  const damageCells=opponents.map(q=>q.commanders.map((commander,k)=>{
-   const key=q.player_id+'_'+k, amount=Number(p.damage[key])||0;
-   const shortName=q.name+(q.commanders.length>1?' '+(k+1):'');
-   return `<div class="tracker-damage-cell"><small title="${escapeHtml(q.name+' — '+commander)}">${escapeHtml(shortName)}</small><button type="button" aria-label="Add one commander damage from ${escapeHtml(q.name)} using ${escapeHtml(commander)}; current ${amount}" onclick="changeDamage(${i},'${key}',1)"><strong>${amount}</strong><span>＋</span></button></div>`;
-  }).join('')).join('');
+  const toolsOpen=!!trackerPanelOpen[i];
+  const seatCols=trackerPlayers.length>4?3:2;
+  const damageCells=trackerPlayers.map((q,seat)=>{
+   if(q.player_id===p.player_id)return `<div class="tracker-seat-empty"></div>`;
+   const cells=q.commanders.map((commander,k)=>{
+    const key=q.player_id+'_'+k, amount=Number(p.damage[key])||0, open=!!trackerDamageOpen[i+'_'+key];
+    const shortName=q.name+(q.commanders.length>1?' '+(k+1):'');
+    return `<div class="tracker-seat-damage" title="${escapeHtml(q.name+' — '+commander)}">${open?`<div class="tracker-damage-controls"><button type="button" class="remove-damage" aria-label="Remove commander damage" onclick="changeDamage(${i},'${key}',-1)">−</button><strong>${amount}</strong><button type="button" aria-label="Add commander damage" onclick="changeDamage(${i},'${key}',1)">＋</button></div><button type="button" class="tracker-damage-close" onclick="toggleTrackerDamage(${i},'${key}')">${escapeHtml(shortName)} ✓</button>`:`<button type="button" class="tracker-damage-number" aria-label="${escapeHtml(shortName)} commander damage ${amount}; tap to edit" onclick="toggleTrackerDamage(${i},'${key}')">${amount}</button>`}</div>`;
+   }).join('');
+   return `<div class="tracker-seat-slot" style="grid-column:${seat%seatCols+1};grid-row:${Math.floor(seat/seatCols)+1}">${cells}</div>`;
+  }).join('');
   const detailedRows=opponents.map(q=>q.commanders.map((commander,k)=>{
    const key=q.player_id+'_'+k;
-   return `<div class="damage-row"><span class="damage-source-name">${escapeHtml(q.name)} — <strong>${escapeHtml(commander)}</strong></span><input type="number" min="0" value="${Number(p.damage[key])||0}" aria-label="Damage from ${escapeHtml(commander)}" onchange="setDamage(${i},'${key}',this.value)"><button class="secondary" onclick="changeDamage(${i},'${key}',1)">+</button></div>`;
+   return `<div class="damage-row"><span class="damage-source-name">${escapeHtml(q.name)} — <strong>${escapeHtml(commander)}</strong></span><input type="number" min="0" value="${Number(p.damage[key])||0}" aria-label="Damage from ${escapeHtml(commander)}" onchange="setDamage(${i},'${key}',this.value)"><button class="secondary" onclick="changeDamage(${i},'${key}',-1)">−</button><button class="secondary" onclick="changeDamage(${i},'${key}',1)">+</button></div>`;
   }).join('')).join('');
   return `<article class="tracker-player" style="--player-colour:${p.color||'#7654a8'}">
    <div class="tracker-player-head"><h3>${escapeHtml(p.name)}</h3><div class="tracker-colour-control"><label for="tracker-colour-${i}">Player colour</label><input id="tracker-colour-${i}" type="color" value="${p.color||'#7654a8'}" aria-label="Choose colour for ${escapeHtml(p.name)}" onchange="setTrackerPlayerColor(${i},this.value)"></div></div>
    <div class="tracker-note">${p.commanders.map(escapeHtml).join(' &amp; ')}</div>
    <div class="life-total">${p.life}</div>
    <div class="life-actions"><button type="button" aria-label="Increase life" onclick="changeLife(${i},1)">＋</button><button type="button" class="secondary" aria-label="Decrease life" onclick="changeLife(${i},-1)">−</button></div>
-   <div class="tracker-damage-grid">${damageCells||'<div class="tracker-note">No opponents</div>'}</div>
-   <div class="tracker-small"><div class="tracker-poison"><span>☠ ${p.poison}</span><button class="secondary" onclick="changePoison(${i},1)" aria-label="Add poison">＋</button><button class="secondary" onclick="changePoison(${i},-1)" aria-label="Remove poison">−</button></div><div class="tracker-received">Cmdr total <strong>${totalDamage}</strong></div></div>
+   <div class="tracker-damage-map" style="--seat-cols:${seatCols}">${damageCells}</div>
+   <div class="tracker-small"><div class="tracker-poison"><span>☠</span><button class="secondary" onclick="changePoison(${i},-1)" aria-label="Remove poison">−</button><strong>${p.poison}</strong><button class="secondary" onclick="changePoison(${i},1)" aria-label="Add poison">＋</button></div><div class="tracker-received">Cmdr <strong>${totalDamage}</strong></div></div>
+   <button type="button" class="tracker-tools-toggle" aria-expanded="${toolsOpen}" onclick="toggleTrackerTools(${i})">${toolsOpen?'Hide':'Damage details / edit'} ${toolsOpen?'▴':'▾'}</button>
+   <div class="tracker-tools-panel" ${toolsOpen?'':'hidden'}><div class="tracker-damage-grid">${opponents.map(q=>q.commanders.map((commander,k)=>{const key=q.player_id+'_'+k;return `<div class="tracker-damage-cell"><small>${escapeHtml(q.name)} — ${escapeHtml(commander)}</small><div class="tracker-damage-controls"><button type="button" class="remove-damage" onclick="changeDamage(${i},'${key}',-1)">−</button><strong>${Number(p.damage[key])||0}</strong><button type="button" onclick="changeDamage(${i},'${key}',1)">＋</button></div></div>`}).join('')).join('')}</div></div>
    <details class="tracker-advanced"><summary>Damage details / edit</summary>${detailedRows}<div class="tracker-note">21 damage from one commander is lethal.</div></details>
   </article>`;
  }).join('');
