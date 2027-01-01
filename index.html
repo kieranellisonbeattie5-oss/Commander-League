@@ -120,7 +120,11 @@ th{color:var(--accent)}
 <body>
 <header>
  <div><h1>⚔ COMMANDER LEAGUE</h1><small>Your group's Magic: The Gathering league</small></div>
- <div id="headerActions" class="header-actions hidden"><span id="signedInAs" class="muted"></span><button class="secondary" onclick="signOut()">Log out</button></div>
+ <div id="headerActions" class="header-actions hidden">
+ <span id="signedInAs" class="muted"></span>
+ <button class="secondary" id="installAppButton" onclick="installCommanderLeague()">📲 Install App</button>
+ <button class="secondary" onclick="signOut()">Log out</button>
+</div>
 </header>
 <main>
 <section id="login" class="card">
